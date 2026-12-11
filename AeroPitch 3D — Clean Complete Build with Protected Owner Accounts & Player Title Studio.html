@@ -1,0 +1,3451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AeroPitch 3D — Championship Stadium Soccer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060911;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    input, textarea, select {
+      user-select: text !important;
+      -webkit-user-select: text !important;
+    }
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      outline: none;
+    }
+    .glass-panel {
+      background: rgba(9, 14, 26, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .glass-card-dark {
+      background: rgba(8, 12, 22, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+    .btn-action {
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-action:active {
+      transform: scale(0.96);
+    }
+    @keyframes pulseBorder {
+      0%, 100% { border-color: rgba(251, 191, 36, 0.45); }
+      50% { border-color: rgba(251, 191, 36, 0.95); }
+    }
+    .afk-alert-border {
+      animation: pulseBorder 1.4s infinite ease-in-out;
+    }
+    .cinema-letterbox {
+      background: linear-gradient(to bottom, rgba(3, 6, 12, 0.94) 0%, rgba(3, 6, 12, 0.7) 75%, transparent 100%);
+    }
+    .cinema-letterbox-bottom {
+      background: linear-gradient(to top, rgba(3, 6, 12, 0.96) 0%, rgba(3, 6, 12, 0.78) 75%, transparent 100%);
+    }
+
+    /* Portrait 9:16 Outro Blur Stage for Highlight Clip Ending */
+    #intro-portrait-outro {
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .portrait-9x16-frame {
+      aspect-ratio: 9 / 16;
+      height: min(76vh, 660px);
+      max-width: calc(100vw - 2rem);
+      background: radial-gradient(circle at 50% 22%, rgba(56, 189, 248, 0.22), rgba(9, 14, 26, 0.86) 62%, rgba(4, 7, 14, 0.96) 100%);
+      backdrop-filter: blur(22px) saturate(135%);
+      -webkit-backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease;
+    }
+
+    /* Phase 2: video.mp4 Sequence Overlay */
+    #intro-ss-sequence {
+      transition: opacity 0.45s ease;
+    }
+  </style>
+</head>
+<body class="bg-[#060911] text-slate-100 antialiased">
+
+  <!-- ===================================================================== -->
+  <!-- SHARED 3D WEBGL CANVAS (DRIVES INTRO CLIP, STADIUM LOBBY & 3D MATCH)  -->
+  <!-- ===================================================================== -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- ===================================================================== -->
+  <!-- STAGE 0: MADE-UP 3D SOCCER HIGHLIGHT REEL / BROADCAST INTRO           -->
+  <!-- ===================================================================== -->
+  <section id="intro-screen" class="fixed inset-0 z-50 flex flex-col justify-between pointer-events-none">
+    <!-- Top Broadcast Letterbox Bar -->
+    <div class="cinema-letterbox w-full px-5 sm:px-10 pt-5 pb-10 flex flex-wrap items-center justify-between gap-4 pointer-events-auto">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 border border-rose-400/40 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-rose-300">
+          <span class="h-2 w-2 rounded-full bg-rose-400 animate-ping"></span>
+          MATCHDAY REEL
+        </span>
+        <span class="text-xs sm:text-sm font-extrabold tracking-widest uppercase text-slate-300">
+          AEROPITCH 3D <span class="text-emerald-400">//</span> SEASON HIGHLIGHTS
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button
+          type="button"
+          id="replay-intro-btn"
+          class="btn-action rounded-2xl border border-slate-600/70 bg-slate-900/80 hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-200 cursor-pointer"
+        >
+          Replay Clip
+        </button>
+        <button
+          type="button"
+          id="skip-to-outro-btn"
+          class="btn-action rounded-2xl border border-sky-400/45 bg-sky-500/15 hover:bg-sky-500/25 px-3.5 py-2 text-xs font-extrabold text-sky-200 cursor-pointer"
+        >
+          Skip Sequence &rarr;
+        </button>
+        <button
+          type="button"
+          id="skip-intro-btn"
+          class="btn-action rounded-2xl bg-emerald-500 hover:bg-emerald-400 px-5 py-2.5 text-xs sm:text-sm font-black tracking-wide text-slate-950 shadow-lg shadow-emerald-500/30 cursor-pointer"
+        >
+          Enter Arena &rarr;
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Goal Celebration Callout during Highlight Reel -->
+    <div class="flex flex-col items-center justify-center px-4 text-center">
+      <div id="intro-goal-banner" class="opacity-0 scale-95 transition-all duration-300 rounded-3xl border border-amber-300/50 bg-slate-950/75 backdrop-blur-md px-7 py-3.5 shadow-2xl">
+        <div class="text-[11px] font-black uppercase tracking-[0.25em] text-amber-300">TOP-BIN FINISH</div>
+        <div class="text-2xl sm:text-4xl font-black tracking-tight text-white mt-0.5">WHAT A STRIKE!</div>
+      </div>
+    </div>
+
+    <!-- Phase 2: video.mp4 Sequence with Fallback -->
+    <div
+      id="intro-ss-sequence"
+      class="opacity-0 pointer-events-none fixed inset-0 z-10 flex items-center justify-center bg-[#03070e]"
+    >
+      <video
+        id="intro-video-element"
+        src="video.mp4"
+        playsinline
+        autoplay
+        muted
+        preload="auto"
+        class="w-full h-full object-cover"
+      ></video>
+      <div
+        id="intro-video-fallback"
+        class="hidden absolute inset-0 flex flex-col items-center justify-center bg-[#040912]/95 px-6 text-center pointer-events-none"
+      >
+        <div class="rounded-full border border-sky-400/35 bg-sky-500/15 px-3.5 py-1 text-[11px] font-black uppercase tracking-widest text-sky-300 mb-3">
+          VIDEO.MP4
+        </div>
+        <div class="text-xl sm:text-3xl font-black tracking-tight text-white">
+          S.S CREATIONS // GAMING CONTENT
+        </div>
+        <div class="text-xs sm:text-sm font-bold text-slate-300 mt-1">
+          Advancing to reel outro...
+        </div>
+      </div>
+    </div>
+
+    <!-- Phase 3: Portrait 9:16 Blur Outro Stage ("This Game Is AI Generated") -->
+    <div
+      id="intro-portrait-outro"
+      class="opacity-0 pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-4"
+      style="backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); background: radial-gradient(circle at center, rgba(4, 7, 14, 0.35) 0%, rgba(3, 6, 12, 0.84) 100%);"
+    >
+      <div id="intro-portrait-card" class="portrait-9x16-frame rounded-[2.25rem] p-6 sm:p-8 flex flex-col justify-between items-center text-center scale-95 opacity-0">
+        <div class="w-full flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.22em] text-slate-300/90 border-b border-white/10 pb-3">
+          <span>9:16 REEL ARCHIVE</span>
+          <span class="text-emerald-400">AEROPITCH 3D</span>
+        </div>
+
+        <div class="my-auto space-y-4 px-2">
+          <div class="inline-flex items-center gap-2 rounded-full bg-emerald-400/15 border border-emerald-400/35 px-3.5 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-emerald-300">
+            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+            AI SHOWCASE NOTICE
+          </div>
+
+          <h3 class="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight drop-shadow">
+            This Game Is AI Generated
+          </h3>
+
+          <p class="text-xs sm:text-sm text-slate-300/90 leading-relaxed max-w-[260px] mx-auto">
+            Highlight reel complete. Step onto the stadium pitch to sign in, choose your mode, and dial in top-bin strikes.
+          </p>
+        </div>
+
+        <div class="w-full pt-3 border-t border-white/10 flex flex-col gap-2.5 pointer-events-auto">
+          <button
+            type="button"
+            id="portrait-enter-arena-btn"
+            class="btn-action w-full rounded-2xl bg-emerald-500 hover:bg-emerald-400 py-3 text-xs sm:text-sm font-black tracking-wide text-slate-950 shadow-lg shadow-emerald-500/30 cursor-pointer"
+          >
+            Enter Arena &rarr;
+          </button>
+          <span id="intro-outro-countdown" class="text-[11px] font-bold text-slate-400">Continuing to sign-in...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Broadcast Lower-Third Overlay -->
+    <div class="cinema-letterbox-bottom w-full px-5 sm:px-10 pt-10 pb-6 pointer-events-auto relative z-30">
+      <div class="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span id="intro-cam-tag" class="rounded-md bg-sky-500/25 border border-sky-400/40 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-sky-300">
+              CAM 01 &bull; BUILD-UP PLAY
+            </span>
+            <span class="text-xs font-bold text-slate-400">AeroPitch Stadium &bull; Night Fixture</span>
+          </div>
+          <h2 id="intro-caption" class="text-lg sm:text-2xl font-black tracking-tight text-white">
+            Thread-the-needle through ball into the attacking third...
+          </h2>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="w-36 sm:w-44 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="intro-progress-bar" class="h-full w-0 bg-gradient-to-r from-emerald-400 via-sky-400 to-amber-300 transition-all duration-100"></div>
+          </div>
+          <span id="intro-time-label" class="text-xs font-extrabold tabular-nums text-slate-300">00:00</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- STAGE 1: PLAYER SIGN-IN SCREEN                                        -->
+  <!-- ===================================================================== -->
+  <section id="login-screen" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-[#060911]/95 backdrop-blur-md p-4">
+    <div class="w-full max-w-md rounded-3xl border border-slate-800 bg-[#0c1220] p-7 sm:p-8 shadow-2xl">
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-3">
+          <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400">
+            <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10" />
+              <polygon points="12 7 16.5 10.2 14.8 15.5 9.2 15.5 7.5 10.2" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-2xl font-black tracking-tight text-white">AeroPitch <span class="text-emerald-400">3D</span></h1>
+            <p class="text-xs font-medium text-slate-400">Club Player Sign-In</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          id="watch-highlight-from-login-btn"
+          class="btn-action rounded-xl border border-slate-700 bg-slate-800/80 hover:bg-slate-700 px-3 py-1.5 text-[11px] font-bold text-slate-300 cursor-pointer"
+        >
+          Watch Clip
+        </button>
+      </div>
+
+      <form id="login-form" class="space-y-4" autocomplete="off">
+        <div>
+          <label for="login-username" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Username</label>
+          <input
+            id="login-username"
+            type="text"
+            maxlength="24"
+            placeholder="Enter your player username"
+            class="w-full rounded-2xl border border-slate-700/80 bg-[#070b14] px-4 py-3 text-sm font-medium text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+            required
+          />
+        </div>
+
+        <div>
+          <label for="login-password" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Password</label>
+          <div class="relative">
+            <input
+              id="login-password"
+              type="password"
+              maxlength="40"
+              placeholder="Enter password"
+              class="w-full rounded-2xl border border-slate-700/80 bg-[#070b14] px-4 py-3 pr-16 text-sm font-medium text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+            />
+            <button
+              type="button"
+              id="toggle-password-btn"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-xl bg-slate-800/90 px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer"
+            >
+              Show
+            </button>
+          </div>
+        </div>
+
+        <div id="login-error-box" class="hidden rounded-2xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-300">
+          Invalid credentials.
+        </div>
+
+        <button
+          type="submit"
+          class="btn-action w-full rounded-2xl bg-emerald-500 hover:bg-emerald-400 py-3.5 text-sm font-extrabold tracking-wide text-slate-950 shadow-lg shadow-emerald-500/20 cursor-pointer"
+        >
+          Sign In &amp; Enter Stadium Lobby
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- STAGE 2: STADIUM LOBBY / MODE SELECTION OVERLAY                       -->
+  <!-- ===================================================================== -->
+  <section id="mode-screen" class="hidden fixed inset-0 z-30 pointer-events-none flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="fixed inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,rgba(6,10,19,0.35)_0%,rgba(4,7,14,0.82)_100%)]"></div>
+
+    <div class="pointer-events-auto relative z-10 w-full max-w-2xl rounded-3xl glass-card-dark p-5 sm:p-7 shadow-2xl my-auto">
+      <!-- Lobby Header -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/70 pb-4 mb-5">
+        <div class="flex items-center gap-3">
+          <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400/25 to-sky-500/25 border border-emerald-400/40 font-black text-emerald-300 text-base" id="mode-avatar-initials">
+            PL
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="mode-player-name" class="text-lg font-extrabold text-white">Player</span>
+              <span id="mode-role-badge" class="rounded-full bg-sky-500/20 border border-sky-400/30 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-sky-300">PLAYER</span>
+              <span id="mode-title-badge" class="hidden rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide"></span>
+            </div>
+            <p class="text-xs text-slate-300 mt-0.5">Stadium Night Lobby &bull; Chat &amp; Leaderboard Live</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            id="mode-watch-clip-btn"
+            class="btn-action rounded-xl border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-2 text-xs font-extrabold text-emerald-300 cursor-pointer"
+          >
+            Highlight Clip
+          </button>
+          <button
+            type="button"
+            id="mode-title-studio-btn"
+            class="btn-action rounded-xl border border-amber-400/40 bg-amber-400/15 hover:bg-amber-400/25 px-3 py-2 text-xs font-extrabold text-amber-300 cursor-pointer"
+          >
+            Title Studio
+          </button>
+          <button
+            type="button"
+            id="switch-user-btn"
+            class="btn-action rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 px-3 py-2 text-xs font-bold text-slate-200 cursor-pointer"
+          >
+            Switch User
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode Cards Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6" id="mode-cards-grid">
+        <button type="button" data-mode="kickoff" class="mode-card text-left rounded-2xl border-2 border-emerald-400 bg-emerald-500/15 p-4 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-base font-extrabold text-white">Kickoff 5v5</span>
+            <span class="rounded-full bg-emerald-400/25 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">5 MIN</span>
+          </div>
+          <p class="text-xs text-slate-200 leading-relaxed">Full 5v5 competitive stadium match with active AI teammates, scoring opponents, and goalkeepers.</p>
+        </button>
+
+        <button type="button" data-mode="quick" class="mode-card text-left rounded-2xl border border-slate-700/80 bg-slate-900/75 hover:border-slate-500 p-4 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-base font-extrabold text-white">Quick Match</span>
+            <span class="rounded-full bg-sky-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-sky-300">3 MIN</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">Fast-paced 3-minute showdown. Score quickly and rack up goals for the live leaderboard.</p>
+        </button>
+
+        <button type="button" data-mode="ranked" class="mode-card text-left rounded-2xl border border-slate-700/80 bg-slate-900/75 hover:border-slate-500 p-4 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-base font-extrabold text-white">Championship</span>
+            <span class="rounded-full bg-purple-400/20 px-2.5 py-0.5 text-[11px] font-extrabold text-purple-300">8 MIN</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">Extended championship fixture with full squad rotations and high-tempo attacking AI.</p>
+        </button>
+
+        <button type="button" data-mode="practice" class="mode-card text-left rounded-2xl border border-slate-700/80 bg-slate-900/75 hover:border-slate-500 p-4 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-base font-extrabold text-white">Solo Shooting Practice</span>
+            <span class="rounded-full bg-amber-400/25 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-300">SOLO PITCH</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">Take shots completely alone on the pitch! Hold Space or Click to pick top-bin corners or sky it too high.</p>
+        </button>
+      </div>
+
+      <!-- Launch Footer -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-700/70 pt-4">
+        <div class="text-xs text-slate-300">
+          Selected Mode: <span id="selected-mode-label" class="font-extrabold text-emerald-400">Kickoff 5v5 (5:00)</span>
+        </div>
+        <button
+          type="button"
+          id="start-match-btn"
+          class="btn-action w-full sm:w-auto rounded-2xl bg-emerald-500 hover:bg-emerald-400 px-8 py-3.5 text-sm font-black tracking-wide text-slate-950 shadow-lg shadow-emerald-500/30 cursor-pointer"
+        >
+          Start Match
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- STAGE 3: ACTIVE IN-MATCH HUD (TOP SCOREBOARD, TOASTS & CONTROLS)      -->
+  <!-- ===================================================================== -->
+  <div id="match-hud" class="hidden">
+    <!-- TOP SCOREBOARD & STATUS BAR -->
+    <header class="pointer-events-none fixed top-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-2 px-3 w-full max-w-4xl">
+      <!-- Score & Clock Pill -->
+      <div class="pointer-events-auto glass-panel flex items-center gap-3 rounded-2xl px-4 py-2 shadow-2xl">
+        <div class="flex items-center gap-2">
+          <span class="h-2.5 w-2.5 rounded-full bg-sky-400"></span>
+          <span id="hud-blue-label" class="text-xs font-extrabold tracking-wider text-sky-300">BLUE</span>
+          <span id="score-blue" class="text-xl font-black text-white tabular-nums">0</span>
+        </div>
+
+        <div class="flex flex-col items-center border-x border-slate-700/70 px-3">
+          <span id="hud-mode-tag" class="text-[10px] font-bold uppercase tracking-widest text-slate-400">KICKOFF</span>
+          <span id="match-clock" class="text-sm font-black text-emerald-400 tabular-nums">05:00</span>
+        </div>
+
+        <div id="hud-red-side" class="flex items-center gap-2">
+          <span id="score-red" class="text-xl font-black text-white tabular-nums">0</span>
+          <span class="text-xs font-extrabold tracking-wider text-rose-400">RED</span>
+          <span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>
+        </div>
+      </div>
+
+      <!-- Active Playtime & Movement Status Pill -->
+      <div id="playtime-pill" class="pointer-events-auto glass-panel flex items-center gap-2.5 rounded-2xl px-3.5 py-2 shadow-xl">
+        <span id="movement-dot" class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
+        <div class="text-xs">
+          <span class="text-slate-400 font-semibold">Active Time:</span>
+          <span id="hud-active-time" class="font-black text-white tabular-nums ml-1">00:00</span>
+        </div>
+        <span id="afk-status-chip" class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300">ACTIVE</span>
+      </div>
+
+      <!-- Utility Buttons -->
+      <div class="pointer-events-auto flex items-center gap-1.5">
+        <button
+          type="button"
+          id="hud-title-studio-btn"
+          class="btn-action glass-panel rounded-2xl border-amber-400/40 px-3 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-400/15 shadow-xl cursor-pointer"
+        >
+          Title Studio
+        </button>
+        <button
+          type="button"
+          id="camera-align-btn"
+          class="btn-action glass-panel rounded-2xl px-3 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 shadow-xl cursor-pointer"
+        >
+          Cam: <span id="cam-mode-label" class="text-sky-300">Auto-Chase</span>
+        </button>
+        <button
+          type="button"
+          id="back-to-modes-btn"
+          class="btn-action glass-panel rounded-2xl px-3 py-2 text-xs font-bold text-slate-300 hover:bg-white/10 shadow-xl cursor-pointer"
+        >
+          Modes
+        </button>
+      </div>
+    </header>
+
+    <!-- EVENT TOAST & AFK WARNING BANNER -->
+    <div class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-full max-w-md px-4">
+      <div id="event-toast" class="opacity-0 transition-opacity duration-200 glass-panel rounded-full px-5 py-1.5 text-xs font-extrabold tracking-wide text-emerald-300 border-emerald-400/30 shadow-2xl">
+        <span id="event-toast-text">Kickoff!</span>
+      </div>
+
+      <div id="afk-warning-banner" class="hidden glass-panel afk-alert-border rounded-2xl bg-amber-950/85 px-4 py-2 text-center shadow-2xl">
+        <div class="text-xs font-extrabold text-amber-300">AFK PAUSED (No movement for 60s)</div>
+        <div class="text-[11px] text-amber-100/90">Move your player with WASD / Arrow keys to resume playtime tracking.</div>
+      </div>
+    </div>
+
+    <!-- BOTTOM ACTION BAR & TOP-BIN / OVERCHARGE METER -->
+    <footer class="pointer-events-none fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-full max-w-2xl px-3">
+      <!-- Stamina & Top-Bin vs Too-High Charge Bar -->
+      <div class="glass-panel flex flex-wrap items-center justify-center gap-4 rounded-2xl px-4 py-1.5 shadow-xl">
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Stamina</span>
+          <div class="h-2 w-20 sm:w-24 overflow-hidden rounded-full bg-slate-800">
+            <div id="stamina-bar" class="h-full w-full bg-emerald-400 transition-all duration-75"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Shot</span>
+          <div class="relative h-2.5 w-28 sm:w-36 overflow-hidden rounded-full bg-slate-800 border border-slate-700/80">
+            <!-- Sweet-spot Top Bin Zone Marker (35% to 88%) -->
+            <div
+              class="absolute top-0 bottom-0 bg-emerald-400/20 border-x border-emerald-300/50 pointer-events-none"
+              style="left: 35%; width: 53%;"
+              title="Top Bin Sweet Spot"
+            ></div>
+            <div id="shot-power-bar" class="relative h-full w-0 bg-emerald-400 transition-all duration-75"></div>
+          </div>
+          <span id="shot-zone-label" class="w-16 text-[10px] font-black uppercase tracking-wider text-slate-400 tabular-nums">READY</span>
+        </div>
+      </div>
+
+      <!-- Tactile Control Pills -->
+      <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5">
+        <button type="button" id="btn-shoot" class="btn-action glass-panel rounded-2xl border-emerald-400/35 px-3.5 py-2 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/20 shadow-lg cursor-pointer">
+          Hold Shoot (Space / Click)
+        </button>
+        <button type="button" id="btn-pass" class="btn-action glass-panel rounded-2xl border-sky-400/35 px-3.5 py-2 text-xs font-extrabold text-sky-300 hover:bg-sky-500/20 shadow-lg cursor-pointer">
+          Pass (X)
+        </button>
+        <button type="button" id="btn-call-pass" class="btn-action glass-panel rounded-2xl border-indigo-400/35 px-3.5 py-2 text-xs font-extrabold text-indigo-300 hover:bg-indigo-500/20 shadow-lg cursor-pointer">
+          Call Pass (C)
+        </button>
+        <button type="button" id="btn-tackle" class="btn-action glass-panel rounded-2xl border-amber-400/35 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-500/20 shadow-lg cursor-pointer">
+          Slide Tackle (E)
+        </button>
+        <button type="button" id="btn-reset-ball" class="hidden btn-action glass-panel rounded-2xl border-amber-400/45 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-500/20 shadow-lg cursor-pointer">
+          New Shot Spot (R)
+        </button>
+        <button type="button" id="btn-sprint" class="btn-action glass-panel rounded-2xl px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-white/10 shadow-lg cursor-pointer">
+          Sprint (Shift)
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SHARED LEFT CHAT DOCK (ACCESSIBLE IN STADIUM LOBBY & IN-MATCH)        -->
+  <!-- ===================================================================== -->
+  <aside id="chat-dock" class="hidden fixed bottom-24 sm:bottom-4 left-3 z-40 w-[270px] sm:w-[305px] rounded-3xl glass-panel shadow-2xl overflow-hidden flex flex-col">
+    <div class="flex items-center justify-between border-b border-slate-700/70 px-3.5 py-2.5 bg-slate-950/60">
+      <div class="flex items-center gap-2">
+        <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+        <span class="text-xs font-extrabold tracking-wide text-white">Club Chat</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="chat-strikes-badge" class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">0/3 Strikes</span>
+        <button type="button" id="toggle-chat-collapse-btn" class="rounded-lg bg-slate-800/90 hover:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-slate-300 cursor-pointer">
+          Hide
+        </button>
+      </div>
+    </div>
+
+    <div id="chat-body-wrap" class="flex flex-col">
+      <div id="chat-messages" class="custom-scroll h-36 sm:h-44 overflow-y-auto px-3.5 py-2.5 space-y-2 text-xs"></div>
+
+      <form id="chat-form" class="flex items-center gap-1.5 border-t border-slate-700/70 p-2 bg-slate-950/50" autocomplete="off">
+        <input
+          id="chat-input"
+          type="text"
+          maxlength="120"
+          placeholder="Say something (T)..."
+          class="min-w-0 flex-1 rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+        />
+        <button type="submit" class="btn-action rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 cursor-pointer">
+          Send
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- SHARED RIGHT LEADERBOARD DOCK (ACCESSIBLE IN STADIUM LOBBY & MATCH)   -->
+  <!-- ===================================================================== -->
+  <aside id="leaderboard-dock" class="hidden fixed bottom-24 sm:bottom-4 right-3 z-40 w-[270px] sm:w-[315px] rounded-3xl glass-panel shadow-2xl overflow-hidden flex flex-col">
+    <div class="flex items-center justify-between border-b border-slate-700/70 px-3.5 py-2.5 bg-slate-950/60">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-extrabold tracking-wide text-amber-300">Leaderboard</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-[10px] font-semibold text-slate-400">Goals &amp; Active Time</span>
+        <button type="button" id="toggle-lb-collapse-btn" class="rounded-lg bg-slate-800/90 hover:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-slate-300 cursor-pointer">
+          Hide
+        </button>
+      </div>
+    </div>
+
+    <div id="lb-body-wrap">
+      <div class="grid grid-cols-12 border-b border-slate-800/80 px-3.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+        <div class="col-span-6">Player</div>
+        <div class="col-span-3 text-right">Goals</div>
+        <div class="col-span-3 text-right">Time</div>
+      </div>
+      <div id="leaderboard-list" class="custom-scroll max-h-48 overflow-y-auto divide-y divide-slate-800/60"></div>
+    </div>
+  </aside>
+
+  <!-- ===================================================================== -->
+  <!-- TITLE STUDIO MODAL (OWNER STUDIO + PLAYER OWNED TITLES VIEW)          -->
+  <!-- ===================================================================== -->
+  <div id="title-studio-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-lg rounded-3xl border border-amber-400/35 bg-[#0d1320] p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3.5">
+        <div>
+          <span id="studio-mode-badge" class="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">TITLE STUDIO</span>
+          <h2 id="studio-modal-title" class="text-lg font-black text-white mt-1">Title Studio</h2>
+        </div>
+        <button type="button" id="close-title-studio-btn" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-200 cursor-pointer">
+          Close
+        </button>
+      </div>
+
+      <!-- Equipped / Owned Titles Section (Available to Both Owner & Normal Players) -->
+      <div class="space-y-3 rounded-2xl border border-slate-800 bg-[#080c16] p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Your Owned Titles</span>
+          <button
+            type="button"
+            id="unequip-own-title-btn"
+            class="btn-action rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-[11px] font-bold text-slate-300 cursor-pointer"
+          >
+            Unequip Title
+          </button>
+        </div>
+        <p id="owned-titles-subtitle" class="text-[11px] text-slate-400">Select a title you own to equip or unequip it.</p>
+        <div id="player-owned-titles-list" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Owner-Only Creation & Grant Controls -->
+      <div id="owner-studio-controls" class="hidden space-y-4">
+        <div class="space-y-3 rounded-2xl border border-slate-800 bg-[#080c16] p-4">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Create Custom Title</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input
+              id="new-title-name"
+              type="text"
+              maxlength="20"
+              placeholder="e.g. GOAT, MVP, Legend"
+              class="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+            />
+            <select id="new-title-color" class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none">
+              <option value="gold">Gold Crown</option>
+              <option value="emerald">Emerald Pro</option>
+              <option value="sky">Diamond Sky</option>
+              <option value="rose">Crimson Striker</option>
+              <option value="purple">Royal Mythic</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            id="create-title-btn"
+            class="btn-action w-full rounded-xl bg-amber-400 hover:bg-amber-300 py-2 text-xs font-black text-slate-950 cursor-pointer"
+          >
+            Create &amp; Save Title
+          </button>
+        </div>
+
+        <div class="space-y-3 rounded-2xl border border-slate-800 bg-[#080c16] p-4">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Grant or Remove Player Title</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Select Player</label>
+              <select id="grant-player-select" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-white focus:border-sky-400 focus:outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Select Title</label>
+              <select id="grant-title-select" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-white focus:border-sky-400 focus:outline-none"></select>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              id="grant-title-btn"
+              class="btn-action flex-1 rounded-xl bg-sky-500 hover:bg-sky-400 py-2 text-xs font-black text-slate-950 cursor-pointer"
+            >
+              Grant Title to Player
+            </button>
+            <button
+              type="button"
+              id="revoke-title-btn"
+              class="btn-action rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-3.5 py-2 text-xs font-bold text-slate-300 cursor-pointer"
+            >
+              Clear Title
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">All Studio Titles</div>
+          <div id="saved-titles-pills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- FULLTIME MATCH SUMMARY MODAL                                          -->
+  <!-- ===================================================================== -->
+  <div id="fulltime-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-3xl border border-slate-700 bg-[#0d1320] p-7 text-center shadow-2xl space-y-5">
+      <div class="inline-block rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-black uppercase tracking-widest text-emerald-300">
+        Full Time
+      </div>
+      <h2 id="fulltime-headline" class="text-2xl font-black text-white">Blue Wins!</h2>
+      <div class="flex items-center justify-center gap-6 rounded-2xl bg-[#070b14] border border-slate-800 py-4">
+        <div>
+          <div class="text-xs font-bold text-sky-400">BLUE</div>
+          <div id="ft-blue-score" class="text-3xl font-black text-white">0</div>
+        </div>
+        <div class="text-lg font-black text-slate-600">-</div>
+        <div>
+          <div class="text-xs font-bold text-rose-400">RED</div>
+          <div id="ft-red-score" class="text-3xl font-black text-white">0</div>
+        </div>
+      </div>
+      <div class="flex gap-2.5">
+        <button type="button" id="ft-play-again-btn" class="btn-action flex-1 rounded-2xl bg-emerald-500 hover:bg-emerald-400 py-3 text-xs font-black text-slate-950 cursor-pointer">
+          Play Again
+        </button>
+        <button type="button" id="ft-modes-btn" class="btn-action flex-1 rounded-2xl border border-slate-700 bg-slate-800 hover:bg-slate-700 py-3 text-xs font-bold text-white cursor-pointer">
+          Mode Select
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // CONSTANTS & PERSISTENT STORAGE KEYS
+      // =====================================================================
+      const OWNER_ACCOUNTS = [
+        { username: 'Sihahn.D.owner', password: 'theowner', requirePassword: true },
+        { username: 'SaturoSukuna1134', password: null, requirePassword: false }
+      ];
+
+      const STORAGE_KEYS = {
+        LEADERBOARD: 'aeropitch3d_lb_v5',
+        TITLES: 'aeropitch3d_titles_v5',
+        USER_TITLES: 'aeropitch3d_user_titles_v5',
+        OWNED_TITLES: 'aeropitch3d_owned_titles_v5',
+        CHAT: 'aeropitch3d_chat_v5',
+        STRIKES: 'aeropitch3d_strikes_v5'
+      };
+
+      const TITLE_STYLES = {
+        gold: {
+          label: 'Gold Crown',
+          classes: 'bg-amber-400/20 text-amber-300 border border-amber-400/45 shadow-sm shadow-amber-400/20'
+        },
+        emerald: {
+          label: 'Emerald Pro',
+          classes: 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/45'
+        },
+        sky: {
+          label: 'Diamond Sky',
+          classes: 'bg-sky-400/20 text-sky-300 border border-sky-400/45'
+        },
+        rose: {
+          label: 'Crimson Striker',
+          classes: 'bg-rose-500/20 text-rose-300 border border-rose-400/45'
+        },
+        purple: {
+          label: 'Royal Mythic',
+          classes: 'bg-purple-500/20 text-purple-300 border border-purple-400/45'
+        }
+      };
+
+      const MODES_CONFIG = {
+        kickoff: { name: 'Kickoff 5v5', duration: 300, label: 'Kickoff 5v5 (5:00)', aiAggression: 1.0 },
+        quick: { name: 'Quick Match', duration: 180, label: 'Quick Match (3:00)', aiAggression: 1.08 },
+        ranked: { name: 'Championship', duration: 480, label: 'Championship (8:00)', aiAggression: 1.05 },
+        practice: { name: 'Solo Shooting Practice', duration: 9999, label: 'Solo Shooting Practice (Alone on Pitch)', aiAggression: 0 }
+      };
+
+      const PROFANITY_LIST = [
+        'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'dick', 'pussy', 'cunt', 'slut', 'whore', 'nigger', 'faggot', 'retard'
+      ];
+
+      // Pitch Dimensions (in world meters)
+      const PITCH = {
+        HALF_LENGTH: 48, // X: -48 (Blue Goal) to +48 (Red Goal)
+        HALF_WIDTH: 30,  // Z: -30 to +30
+        GOAL_WIDTH: 8.2,
+        GOAL_HEIGHT: 3.1,
+        GOAL_DEPTH: 2.6,
+        BALL_RADIUS: 0.44
+      };
+
+      // Solo Practice Shooting Spots (around the penalty arc & box)
+      const SOLO_SHOT_SPOTS = [
+        { px: 25.0, pz: 0.0, bx: 26.2, bz: 0.0, label: 'Center Penalty Arc' },
+        { px: 27.5, pz: -9.5, bx: 28.6, bz: -8.8, label: 'Left Inside Channel' },
+        { px: 27.5, pz: 9.5, bx: 28.6, bz: 8.8, label: 'Right Inside Channel' },
+        { px: 21.5, pz: -5.5, bx: 22.8, bz: -5.0, label: 'Long-Range Left' },
+        { px: 21.5, pz: 5.5, bx: 22.8, bz: 5.0, label: 'Long-Range Right' },
+        { px: 32.0, pz: 0.0, bx: 33.1, bz: 0.0, label: 'Penalty Spot Drill' }
+      ];
+
+      // =====================================================================
+      // MAIN APPLICATION CONTROLLER
+      // =====================================================================
+      class AeroPitchApp {
+        constructor() {
+          // Scene Stage: 'intro' | 'login' | 'lobby' | 'match'
+          this.stage = 'intro';
+          this.returnStageAfterIntro = 'login';
+
+          // Input & Action State (Always initialized)
+          this.keys = {};
+          this.isChargingShot = false;
+          this.shotCharge = 0;
+          this.shootCooldown = 0;
+          this.shootGraceTimer = 0;
+          this.passCooldown = 0;
+          this.tackleCooldown = 0;
+          this.callPassWindow = 0;
+
+          // User & Session State
+          this.currentUser = null; // { username, isOwner }
+          this.selectedMode = 'kickoff';
+          this.isInputFocused = false;
+
+          // Persistent Titles, Owned Catalogs, Leaderboard, Chat
+          this.titles = this.loadTitles();
+          this.userTitles = this.loadUserTitles();
+          this.userOwnedTitles = this.loadUserOwnedTitles();
+          this.leaderboard = this.loadLeaderboard();
+          this.chatMessages = this.loadChat();
+          this.strikes = Math.min(3, Math.max(0, Number(localStorage.getItem(STORAGE_KEYS.STRIKES) || 0)));
+
+          // Anti-AFK & Playtime Tracking (60s movement threshold)
+          this.idleSeconds = 0;
+          this.isAfkPaused = false;
+          this.playtimeSaveAccumulator = 0;
+
+          // Match State
+          this.scoreBlue = 0;
+          this.scoreRed = 0;
+          this.matchTimeRemaining = 300;
+          this.goalResetTimer = 0;
+          this.toastTimer = 0;
+          this.soloSpotIndex = 0;
+
+          // Camera State (Strictly 3rd-Person in Match)
+          this.cameraYaw = -Math.PI / 2;
+          this.cameraPitch = 0.28;
+          this.cameraAutoAlign = true;
+          this.isDraggingCam = false;
+          this.lastPointerX = 0;
+          this.lastPointerY = 0;
+
+          // Intro Highlight Clip, video.mp4 Sequence & Portrait Blur Outro State
+          this.introTimer = 0;
+          this.phase1EndTime = 6.4;
+          this.videoSequenceStartTime = 6.4;
+          this.videoSequenceDuration = 10.0;
+          this.outroHoldDuration = 4.6;
+          this.introDuration = this.videoSequenceStartTime + this.videoSequenceDuration + this.outroHoldDuration;
+          this.introGoalTriggered = false;
+          this.videoSequenceStarted = false;
+          this.videoSequenceCompleted = false;
+          this.outroEnteredAt = null;
+          this.introParticles = [];
+          this.introVideoEl = null;
+          this.introVideoFallback = null;
+
+          // Three.js Objects
+          this.scene = null;
+          this.camera = null;
+          this.renderer = null;
+          this.clock = new THREE.Clock();
+          this.ballMesh = null;
+          this.ballShadow = null;
+          this.ball = {
+            pos: new THREE.Vector3(0, PITCH.BALL_RADIUS, 0),
+            vel: new THREE.Vector3(0, 0, 0),
+            owner: null,
+            lastTouchTeam: null,
+            lastTouchPlayer: null
+          };
+          this.players = [];
+          this.userAthlete = null;
+          this.lobbyParticles = null;
+
+          this.initThreeScene();
+          this.initIntroVideoSequence();
+          this.bindUIEvents();
+          this.renderChat();
+          this.renderLeaderboard();
+          this.startIntroClip('login');
+          this.animate();
+        }
+
+        // -------------------------------------------------------------------
+        // PERSISTENCE & PROTECTED OWNER ACCOUNT HELPERS
+        // -------------------------------------------------------------------
+        findProtectedOwnerAccount(candidateUsername) {
+          const norm = String(candidateUsername || '').trim().toLowerCase();
+          if (!norm) return null;
+          return OWNER_ACCOUNTS.find(acc => acc.username.toLowerCase() === norm) || null;
+        }
+
+        loadTitles() {
+          const defaults = [
+            { id: 'founder', name: 'Stadium Owner', color: 'gold' },
+            { id: 'soccer_player', name: 'Soccer Player', color: 'emerald' },
+            { id: 'goat', name: 'GOAT', color: 'gold' },
+            { id: 'striker', name: 'Clinical Striker', color: 'emerald' },
+            { id: 'playmaker', name: 'Maestro', color: 'sky' }
+          ];
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.TITLES);
+            if (!raw) {
+              localStorage.setItem(STORAGE_KEYS.TITLES, JSON.stringify(defaults));
+              return defaults;
+            }
+            const parsed = JSON.parse(raw);
+            const list = Array.isArray(parsed) && parsed.length ? parsed : defaults;
+            if (!list.some(t => t.id === 'soccer_player')) {
+              list.unshift({ id: 'soccer_player', name: 'Soccer Player', color: 'emerald' });
+            }
+            return list;
+          } catch (e) {
+            return defaults;
+          }
+        }
+
+        saveTitles() {
+          try {
+            localStorage.setItem(STORAGE_KEYS.TITLES, JSON.stringify(this.titles));
+          } catch (e) {}
+        }
+
+        loadUserTitles() {
+          const defaults = {
+            'Sihahn.D.owner': 'founder',
+            'SaturoSukuna1134': 'founder'
+          };
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.USER_TITLES);
+            if (!raw) {
+              localStorage.setItem(STORAGE_KEYS.USER_TITLES, JSON.stringify(defaults));
+              return defaults;
+            }
+            const parsed = JSON.parse(raw) || {};
+            OWNER_ACCOUNTS.forEach((acc) => {
+              if (!parsed[acc.username]) {
+                parsed[acc.username] = 'founder';
+              }
+            });
+            return parsed;
+          } catch (e) {
+            return defaults;
+          }
+        }
+
+        saveUserTitles() {
+          try {
+            localStorage.setItem(STORAGE_KEYS.USER_TITLES, JSON.stringify(this.userTitles));
+          } catch (e) {}
+        }
+
+        loadUserOwnedTitles() {
+          const defaults = {
+            'Sihahn.D.owner': ['founder', 'soccer_player', 'goat', 'striker', 'playmaker'],
+            'SaturoSukuna1134': ['founder', 'soccer_player', 'goat', 'striker', 'playmaker']
+          };
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.OWNED_TITLES);
+            if (!raw) {
+              localStorage.setItem(STORAGE_KEYS.OWNED_TITLES, JSON.stringify(defaults));
+              return defaults;
+            }
+            const parsed = JSON.parse(raw) || {};
+            OWNER_ACCOUNTS.forEach((acc) => {
+              const allIds = this.titles.map(t => t.id);
+              const existing = Array.isArray(parsed[acc.username]) ? parsed[acc.username] : [];
+              parsed[acc.username] = Array.from(new Set([...allIds, ...existing]));
+            });
+            return parsed;
+          } catch (e) {
+            return defaults;
+          }
+        }
+
+        saveUserOwnedTitles() {
+          try {
+            localStorage.setItem(STORAGE_KEYS.OWNED_TITLES, JSON.stringify(this.userOwnedTitles));
+          } catch (e) {}
+        }
+
+        ensureNormalPlayerDefaults(username) {
+          if (!username || this.findProtectedOwnerAccount(username)) return;
+          if (!Array.isArray(this.userOwnedTitles[username])) {
+            this.userOwnedTitles[username] = ['soccer_player'];
+            this.saveUserOwnedTitles();
+          } else if (!this.userOwnedTitles[username].includes('soccer_player')) {
+            this.userOwnedTitles[username].unshift('soccer_player');
+            this.saveUserOwnedTitles();
+          }
+        }
+
+        getOwnedTitlesForUser(username, isOwner) {
+          if (!username) return [];
+          if (isOwner) {
+            return [...this.titles];
+          }
+          this.ensureNormalPlayerDefaults(username);
+          const ownedIds = Array.isArray(this.userOwnedTitles[username])
+            ? this.userOwnedTitles[username]
+            : ['soccer_player'];
+          return ownedIds
+            .map(id => this.titles.find(t => t.id === id))
+            .filter(Boolean);
+        }
+
+        getUserTitleObj(username) {
+          const titleId = this.userTitles[username];
+          if (!titleId) return null;
+          const isOwner = Boolean(this.findProtectedOwnerAccount(username));
+          const owned = this.getOwnedTitlesForUser(username, isOwner);
+          if (!owned.some(t => t.id === titleId)) return null;
+          return this.titles.find(t => t.id === titleId) || null;
+        }
+
+        loadLeaderboard() {
+          const defaults = [
+            { username: 'Sihahn.D.owner', goals: 14, activeSeconds: 920 },
+            { username: 'SaturoSukuna1134', goals: 11, activeSeconds: 740 },
+            { username: 'StrikerAlex', goals: 8, activeSeconds: 540 },
+            { username: 'NovaKick', goals: 5, activeSeconds: 410 }
+          ];
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.LEADERBOARD);
+            if (!raw) {
+              localStorage.setItem(STORAGE_KEYS.LEADERBOARD, JSON.stringify(defaults));
+              return defaults;
+            }
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : defaults;
+          } catch (e) {
+            return defaults;
+          }
+        }
+
+        saveLeaderboard() {
+          try {
+            localStorage.setItem(STORAGE_KEYS.LEADERBOARD, JSON.stringify(this.leaderboard));
+          } catch (e) {}
+        }
+
+        ensurePlayerInLeaderboard(username) {
+          let entry = this.leaderboard.find(p => p.username.toLowerCase() === username.toLowerCase());
+          if (!entry) {
+            entry = { username, goals: 0, activeSeconds: 0 };
+            this.leaderboard.push(entry);
+            this.saveLeaderboard();
+          }
+          return entry;
+        }
+
+        loadChat() {
+          const defaults = [
+            { sender: 'System', text: 'Welcome to AeroPitch 3D! Chat & Leaderboard are live here in the Lobby and in-match.', isSystem: true }
+          ];
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.CHAT);
+            if (!raw) return defaults;
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) && parsed.length ? parsed.slice(-45) : defaults;
+          } catch (e) {
+            return defaults;
+          }
+        }
+
+        saveChat() {
+          try {
+            localStorage.setItem(STORAGE_KEYS.CHAT, JSON.stringify(this.chatMessages.slice(-45)));
+          } catch (e) {}
+        }
+
+        // -------------------------------------------------------------------
+        // UI & STAGE BINDINGS
+        // -------------------------------------------------------------------
+        bindUIEvents() {
+          document.addEventListener('focusin', (e) => {
+            const tag = e.target && e.target.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+              this.isInputFocused = true;
+            }
+          });
+          document.addEventListener('focusout', () => {
+            this.isInputFocused = false;
+          });
+
+          // Stage 0: Intro Highlight Clip & video.mp4 Sequence Controls
+          document.getElementById('replay-intro-btn').addEventListener('click', () => {
+            this.startIntroClip(this.returnStageAfterIntro);
+          });
+          document.getElementById('skip-to-outro-btn').addEventListener('click', () => {
+            this.jumpToPortraitOutro();
+          });
+          document.getElementById('skip-intro-btn').addEventListener('click', () => {
+            this.finishIntroClip();
+          });
+          document.getElementById('portrait-enter-arena-btn').addEventListener('click', () => {
+            this.finishIntroClip();
+          });
+
+          // Stage 1: Password Show/Hide & Login Form
+          const togglePwdBtn = document.getElementById('toggle-password-btn');
+          const pwdInput = document.getElementById('login-password');
+          togglePwdBtn.addEventListener('click', () => {
+            const isPwd = pwdInput.type === 'password';
+            pwdInput.type = isPwd ? 'text' : 'password';
+            togglePwdBtn.textContent = isPwd ? 'Hide' : 'Show';
+          });
+
+          document.getElementById('watch-highlight-from-login-btn').addEventListener('click', () => {
+            this.startIntroClip('login');
+          });
+
+          document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const rawUser = document.getElementById('login-username').value.trim();
+            const rawPass = document.getElementById('login-password').value;
+            const errBox = document.getElementById('login-error-box');
+
+            if (!rawUser) {
+              errBox.textContent = 'Please enter a username to continue.';
+              errBox.classList.remove('hidden');
+              return;
+            }
+
+            const protectedOwner = this.findProtectedOwnerAccount(rawUser);
+            if (protectedOwner) {
+              if (protectedOwner.requirePassword) {
+                if (!rawPass) {
+                  errBox.textContent = `Password required for protected owner account "${protectedOwner.username}".`;
+                  errBox.classList.remove('hidden');
+                  return;
+                }
+                if (rawPass !== protectedOwner.password) {
+                  errBox.textContent = `Access denied: "${protectedOwner.username}" is a protected Owner account and cannot be entered as a normal player.`;
+                  errBox.classList.remove('hidden');
+                  return;
+                }
+              }
+              this.currentUser = { username: protectedOwner.username, isOwner: true };
+            } else {
+              if (!rawPass) {
+                errBox.textContent = 'Please enter a password to continue.';
+                errBox.classList.remove('hidden');
+                return;
+              }
+              this.currentUser = { username: rawUser, isOwner: false };
+              this.ensureNormalPlayerDefaults(this.currentUser.username);
+            }
+
+            errBox.classList.add('hidden');
+            this.ensurePlayerInLeaderboard(this.currentUser.username);
+            this.enterModeSelectLobby();
+          });
+
+          // Stage 2: Mode Selection Cards
+          document.querySelectorAll('.mode-card').forEach((card) => {
+            card.addEventListener('click', () => {
+              this.selectedMode = card.getAttribute('data-mode') || 'kickoff';
+              document.querySelectorAll('.mode-card').forEach((c) => {
+                c.classList.remove('border-2', 'border-emerald-400', 'bg-emerald-500/15');
+                c.classList.add('border', 'border-slate-700/80', 'bg-slate-900/75');
+              });
+              card.classList.remove('border', 'border-slate-700/80', 'bg-slate-900/75');
+              card.classList.add('border-2', 'border-emerald-400', 'bg-emerald-500/15');
+
+              const cfg = MODES_CONFIG[this.selectedMode];
+              document.getElementById('selected-mode-label').textContent = cfg.label;
+            });
+          });
+
+          document.getElementById('mode-watch-clip-btn').addEventListener('click', () => {
+            this.startIntroClip('lobby');
+          });
+
+          document.getElementById('switch-user-btn').addEventListener('click', () => {
+            this.stage = 'login';
+            document.getElementById('mode-screen').classList.add('hidden');
+            document.getElementById('match-hud').classList.add('hidden');
+            document.getElementById('chat-dock').classList.add('hidden');
+            document.getElementById('leaderboard-dock').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('login-password').value = '';
+          });
+
+          document.getElementById('start-match-btn').addEventListener('click', () => {
+            this.startMatch();
+          });
+
+          document.getElementById('back-to-modes-btn').addEventListener('click', () => {
+            this.cancelShotCharge();
+            this.enterModeSelectLobby();
+          });
+
+          // Fulltime Modal Buttons
+          document.getElementById('ft-play-again-btn').addEventListener('click', () => {
+            document.getElementById('fulltime-modal').classList.add('hidden');
+            this.startMatch();
+          });
+          document.getElementById('ft-modes-btn').addEventListener('click', () => {
+            document.getElementById('fulltime-modal').classList.add('hidden');
+            this.enterModeSelectLobby();
+          });
+
+          // Shared Chat & Leaderboard Collapse
+          const chatWrap = document.getElementById('chat-body-wrap');
+          const chatToggleBtn = document.getElementById('toggle-chat-collapse-btn');
+          chatToggleBtn.addEventListener('click', () => {
+            const hidden = chatWrap.classList.toggle('hidden');
+            chatToggleBtn.textContent = hidden ? 'Chat' : 'Hide';
+          });
+
+          document.getElementById('chat-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            this.handleSendChat();
+          });
+
+          const lbWrap = document.getElementById('lb-body-wrap');
+          const lbToggleBtn = document.getElementById('toggle-lb-collapse-btn');
+          lbToggleBtn.addEventListener('click', () => {
+            const hidden = lbWrap.classList.toggle('hidden');
+            lbToggleBtn.textContent = hidden ? 'Ranks' : 'Hide';
+          });
+
+          // Camera Mode Toggle
+          document.getElementById('camera-align-btn').addEventListener('click', () => {
+            this.cameraAutoAlign = !this.cameraAutoAlign;
+            document.getElementById('cam-mode-label').textContent = this.cameraAutoAlign ? 'Auto-Chase' : 'Free Drag';
+            this.showToast(this.cameraAutoAlign ? 'Camera: Smooth Auto-Chase' : 'Camera: Drag Mouse to Orbit');
+          });
+
+          // Title Studio Open/Close & Actions (Accessible to Owner & Normal Players)
+          const openStudio = () => {
+            if (!this.currentUser) return;
+            this.refreshTitleStudioUI();
+            document.getElementById('title-studio-modal').classList.remove('hidden');
+          };
+          document.getElementById('mode-title-studio-btn').addEventListener('click', openStudio);
+          document.getElementById('hud-title-studio-btn').addEventListener('click', openStudio);
+          document.getElementById('close-title-studio-btn').addEventListener('click', () => {
+            document.getElementById('title-studio-modal').classList.add('hidden');
+          });
+
+          document.getElementById('unequip-own-title-btn').addEventListener('click', () => {
+            if (!this.currentUser) return;
+            delete this.userTitles[this.currentUser.username];
+            this.saveUserTitles();
+            this.updateAccountBadgesUI();
+            this.renderLeaderboard();
+            this.renderChat();
+            this.refreshTitleStudioUI();
+            this.showToast('Title unequipped.');
+          });
+
+          document.getElementById('create-title-btn').addEventListener('click', () => {
+            if (!this.currentUser || !this.currentUser.isOwner) return;
+            const nameInput = document.getElementById('new-title-name');
+            const colorSelect = document.getElementById('new-title-color');
+            const cleanName = nameInput.value.trim();
+            if (!cleanName) return;
+
+            const id = 'title_' + Date.now();
+            const newTitle = { id, name: cleanName, color: colorSelect.value || 'gold' };
+            this.titles.push(newTitle);
+            this.saveTitles();
+
+            OWNER_ACCOUNTS.forEach((acc) => {
+              const arr = Array.isArray(this.userOwnedTitles[acc.username]) ? this.userOwnedTitles[acc.username] : [];
+              if (!arr.includes(id)) arr.push(id);
+              this.userOwnedTitles[acc.username] = arr;
+            });
+            this.saveUserOwnedTitles();
+
+            nameInput.value = '';
+            this.refreshTitleStudioUI();
+            this.showToast(`Created title "${cleanName}"!`);
+          });
+
+          document.getElementById('grant-title-btn').addEventListener('click', () => {
+            if (!this.currentUser || !this.currentUser.isOwner) return;
+            const targetUser = document.getElementById('grant-player-select').value;
+            const titleId = document.getElementById('grant-title-select').value;
+            if (!targetUser || !titleId) return;
+
+            const ownedArr = Array.isArray(this.userOwnedTitles[targetUser])
+              ? [...this.userOwnedTitles[targetUser]]
+              : (this.findProtectedOwnerAccount(targetUser) ? [] : ['soccer_player']);
+            if (!ownedArr.includes(titleId)) {
+              ownedArr.push(titleId);
+            }
+            this.userOwnedTitles[targetUser] = ownedArr;
+            this.saveUserOwnedTitles();
+
+            this.userTitles[targetUser] = titleId;
+            this.saveUserTitles();
+            this.updateAccountBadgesUI();
+            this.renderLeaderboard();
+            this.renderChat();
+            this.refreshTitleStudioUI();
+            const titleObj = this.titles.find(t => t.id === titleId);
+            this.showToast(`Granted [${titleObj ? titleObj.name : 'Title'}] to ${targetUser}`);
+          });
+
+          document.getElementById('revoke-title-btn').addEventListener('click', () => {
+            if (!this.currentUser || !this.currentUser.isOwner) return;
+            const targetUser = document.getElementById('grant-player-select').value;
+            if (!targetUser) return;
+            delete this.userTitles[targetUser];
+            this.saveUserTitles();
+            if (!this.findProtectedOwnerAccount(targetUser)) {
+              this.userOwnedTitles[targetUser] = ['soccer_player'];
+              this.saveUserOwnedTitles();
+            }
+            this.updateAccountBadgesUI();
+            this.renderLeaderboard();
+            this.renderChat();
+            this.refreshTitleStudioUI();
+            this.showToast(`Cleared title for ${targetUser}`);
+          });
+
+          // Bottom Hold-to-Shoot Button
+          const shootBtn = document.getElementById('btn-shoot');
+          shootBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (this.stage !== 'match' || this.shootCooldown > 0) return;
+            this.isChargingShot = true;
+            this.shotCharge = 0.22;
+          });
+          shootBtn.addEventListener('pointerup', (e) => {
+            e.preventDefault();
+            if (this.isChargingShot) {
+              this.releaseShot();
+            }
+          });
+          shootBtn.addEventListener('pointerleave', () => {
+            if (this.isChargingShot) {
+              this.releaseShot();
+            }
+          });
+
+          document.getElementById('btn-pass').addEventListener('click', () => {
+            if (this.stage === 'match') this.performPass();
+          });
+          document.getElementById('btn-call-pass').addEventListener('click', () => {
+            if (this.stage === 'match') this.triggerCallPass();
+          });
+          document.getElementById('btn-tackle').addEventListener('click', () => {
+            if (this.stage === 'match') this.performSlideTackle();
+          });
+          document.getElementById('btn-reset-ball').addEventListener('click', () => {
+            if (this.stage === 'match' && this.selectedMode === 'practice') {
+              this.advanceSoloPracticeSpot(true);
+            }
+          });
+
+          const sprintBtn = document.getElementById('btn-sprint');
+          sprintBtn.addEventListener('pointerdown', () => { this.keys['ShiftLeft'] = true; });
+          sprintBtn.addEventListener('pointerup', () => { this.keys['ShiftLeft'] = false; });
+          sprintBtn.addEventListener('pointerleave', () => { this.keys['ShiftLeft'] = false; });
+
+          // Keyboard Events (Hold Space to charge Top Bin -> Too High!)
+          window.addEventListener('keydown', (e) => {
+            if (this.isInputFocused) return;
+
+            if (e.code === 'KeyT' && (this.stage === 'match' || this.stage === 'lobby')) {
+              e.preventDefault();
+              chatWrap.classList.remove('hidden');
+              chatToggleBtn.textContent = 'Hide';
+              document.getElementById('chat-input').focus();
+              return;
+            }
+
+            this.keys[e.code] = true;
+
+            if (this.stage !== 'match') return;
+
+            if (e.code === 'Space') {
+              e.preventDefault();
+              if (!this.isChargingShot && this.shootCooldown <= 0) {
+                this.isChargingShot = true;
+                this.shotCharge = 0.22;
+              }
+            } else if (e.code === 'KeyX') {
+              e.preventDefault();
+              this.performPass();
+            } else if (e.code === 'KeyC') {
+              e.preventDefault();
+              this.triggerCallPass();
+            } else if (e.code === 'KeyE') {
+              e.preventDefault();
+              this.performSlideTackle();
+            } else if (e.code === 'KeyR' && this.selectedMode === 'practice') {
+              e.preventDefault();
+              this.advanceSoloPracticeSpot(true);
+            }
+          });
+
+          window.addEventListener('keyup', (e) => {
+            this.keys[e.code] = false;
+            if (e.code === 'Space' && this.isChargingShot) {
+              this.releaseShot();
+            }
+          });
+
+          // Canvas Pointer Controls (Hold Left-Click to Charge Shot, Drag to Orbit Camera)
+          const canvas = document.getElementById('game-canvas');
+          let downX = 0;
+          let downY = 0;
+          let downTime = 0;
+          let startedChargeOnCanvas = false;
+
+          canvas.addEventListener('pointerdown', (e) => {
+            if (this.stage !== 'match') return;
+            this.isDraggingCam = true;
+            this.lastPointerX = e.clientX;
+            this.lastPointerY = e.clientY;
+            downX = e.clientX;
+            downY = e.clientY;
+            downTime = performance.now();
+            startedChargeOnCanvas = false;
+
+            if (e.button === 0 && this.shootCooldown <= 0) {
+              this.isChargingShot = true;
+              this.shotCharge = 0.25;
+              startedChargeOnCanvas = true;
+            }
+          });
+
+          window.addEventListener('pointermove', (e) => {
+            if (!this.isDraggingCam || this.stage !== 'match') return;
+            const dx = e.clientX - this.lastPointerX;
+            const dy = e.clientY - this.lastPointerY;
+            this.lastPointerX = e.clientX;
+            this.lastPointerY = e.clientY;
+
+            if (Math.hypot(e.clientX - downX, e.clientY - downY) > 10 && startedChargeOnCanvas) {
+              this.cancelShotCharge();
+              startedChargeOnCanvas = false;
+            }
+
+            this.cameraYaw -= dx * 0.0055;
+            this.cameraPitch = Math.max(0.14, Math.min(0.68, this.cameraPitch + dy * 0.004));
+          });
+
+          window.addEventListener('pointerup', (e) => {
+            if (this.stage === 'match' && this.isDraggingCam) {
+              const movedDist = Math.hypot(e.clientX - downX, e.clientY - downY);
+              if (startedChargeOnCanvas && this.isChargingShot && movedDist <= 10) {
+                this.releaseShot();
+              } else if (this.isChargingShot && performance.now() - downTime < 220 && movedDist <= 10) {
+                this.releaseShot();
+              }
+            }
+            this.isDraggingCam = false;
+            startedChargeOnCanvas = false;
+          });
+
+          window.addEventListener('resize', () => this.onWindowResize());
+        }
+
+        // -------------------------------------------------------------------
+        // STAGE TRANSITIONS (INTRO CLIP -> LOGIN -> STADIUM LOBBY -> MATCH)
+        // -------------------------------------------------------------------
+        initIntroVideoSequence() {
+          this.introVideoEl = document.getElementById('intro-video-element');
+          this.introVideoFallback = document.getElementById('intro-video-fallback');
+
+          if (!this.introVideoEl) return;
+
+          const syncDurationFromVideo = () => {
+            if (this.introVideoEl && Number.isFinite(this.introVideoEl.duration) && this.introVideoEl.duration > 0.5) {
+              this.videoSequenceDuration = this.introVideoEl.duration;
+              this.introDuration = this.videoSequenceStartTime + this.videoSequenceDuration + this.outroHoldDuration;
+            }
+          };
+
+          this.introVideoEl.addEventListener('loadedmetadata', syncDurationFromVideo);
+          this.introVideoEl.addEventListener('durationchange', syncDurationFromVideo);
+
+          this.introVideoEl.addEventListener('ended', () => {
+            if (this.stage === 'intro' && !this.videoSequenceCompleted) {
+              this.videoSequenceCompleted = true;
+              this.jumpToPortraitOutro();
+            }
+          });
+
+          this.introVideoEl.addEventListener('error', () => {
+            if (this.introVideoFallback && this.videoSequenceStarted && !this.videoSequenceCompleted) {
+              this.introVideoFallback.classList.remove('hidden');
+            }
+          });
+        }
+
+        startIntroClip(nextStageAfter) {
+          this.returnStageAfterIntro = nextStageAfter || 'login';
+          this.stage = 'intro';
+          this.introTimer = 0;
+          this.introGoalTriggered = false;
+          this.videoSequenceStarted = false;
+          this.videoSequenceCompleted = false;
+          this.outroEnteredAt = null;
+          this.introDuration = this.videoSequenceStartTime + this.videoSequenceDuration + this.outroHoldDuration;
+
+          document.getElementById('login-screen').classList.add('hidden');
+          document.getElementById('mode-screen').classList.add('hidden');
+          document.getElementById('match-hud').classList.add('hidden');
+          document.getElementById('chat-dock').classList.add('hidden');
+          document.getElementById('leaderboard-dock').classList.add('hidden');
+          document.getElementById('intro-screen').classList.remove('hidden');
+
+          const banner = document.getElementById('intro-goal-banner');
+          banner.classList.add('opacity-0', 'scale-95');
+          banner.classList.remove('opacity-100', 'scale-100');
+
+          const seqWrap = document.getElementById('intro-ss-sequence');
+          seqWrap.classList.add('opacity-0', 'pointer-events-none');
+
+          if (this.introVideoEl) {
+            try {
+              this.introVideoEl.pause();
+              this.introVideoEl.currentTime = 0;
+            } catch (e) {}
+          }
+          if (this.introVideoFallback) {
+            this.introVideoFallback.classList.add('hidden');
+          }
+
+          const outro = document.getElementById('intro-portrait-outro');
+          const outroCard = document.getElementById('intro-portrait-card');
+          outro.classList.add('opacity-0', 'pointer-events-none');
+          outroCard.classList.add('scale-95', 'opacity-0');
+          outroCard.classList.remove('scale-100', 'opacity-100');
+
+          this.setSquadVisibilityForMode('kickoff');
+        }
+
+        beginVideoSequencePhase() {
+          if (this.videoSequenceStarted) return;
+          this.videoSequenceStarted = true;
+
+          const banner = document.getElementById('intro-goal-banner');
+          banner.classList.add('opacity-0', 'scale-95');
+          banner.classList.remove('opacity-100', 'scale-100');
+
+          const seqWrap = document.getElementById('intro-ss-sequence');
+          seqWrap.classList.remove('opacity-0', 'pointer-events-none');
+
+          if (this.introVideoEl) {
+            try {
+              this.introVideoEl.currentTime = 0;
+              const playPromise = this.introVideoEl.play();
+              if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(() => {
+                  if (this.introVideoFallback) {
+                    this.introVideoFallback.classList.remove('hidden');
+                  }
+                });
+              }
+            } catch (e) {
+              if (this.introVideoFallback) {
+                this.introVideoFallback.classList.remove('hidden');
+              }
+            }
+          }
+        }
+
+        jumpToPortraitOutro() {
+          if (this.stage !== 'intro') return;
+          this.videoSequenceCompleted = true;
+          if (this.introVideoEl) {
+            try { this.introVideoEl.pause(); } catch (e) {}
+          }
+          if (this.introVideoFallback) {
+            this.introVideoFallback.classList.add('hidden');
+          }
+          const seqWrap = document.getElementById('intro-ss-sequence');
+          seqWrap.classList.add('opacity-0', 'pointer-events-none');
+
+          const outroStart = this.videoSequenceStartTime + this.videoSequenceDuration;
+          if (this.introTimer < outroStart) {
+            this.introTimer = outroStart;
+          }
+          if (this.outroEnteredAt === null) {
+            this.outroEnteredAt = this.introTimer;
+          }
+        }
+
+        finishIntroClip() {
+          if (this.introVideoEl) {
+            try { this.introVideoEl.pause(); } catch (e) {}
+          }
+          document.getElementById('intro-screen').classList.add('hidden');
+          if (this.returnStageAfterIntro === 'lobby' && this.currentUser) {
+            this.enterModeSelectLobby();
+          } else {
+            this.stage = 'login';
+            document.getElementById('login-screen').classList.remove('hidden');
+          }
+        }
+
+        updateIntroClip(dt) {
+          this.introTimer += dt;
+
+          const t = this.introTimer;
+          const camTag = document.getElementById('intro-cam-tag');
+          const caption = document.getElementById('intro-caption');
+          const progressBar = document.getElementById('intro-progress-bar');
+          const timeLabel = document.getElementById('intro-time-label');
+          const banner = document.getElementById('intro-goal-banner');
+
+          const pct = Math.min(100, Math.round((t / this.introDuration) * 100));
+          if (progressBar) progressBar.style.width = `${pct}%`;
+          if (timeLabel) timeLabel.textContent = this.formatDuration(t);
+
+          const blueStriker = this.players.find(p => p.isUser) || this.players[3];
+          const blueMid = this.players.find(p => p.team === 'blue' && p.role === 'FWD' && !p.isUser) || this.players[4];
+          const redGK = this.players.find(p => p.team === 'red' && p.role === 'GK') || this.players[5];
+          const redDef1 = this.players.find(p => p.team === 'red' && p.role === 'DEF') || this.players[6];
+
+          if (t < 2.2) {
+            // Beat 1: Through-ball build-up
+            const p1 = t / 2.2;
+            if (camTag) camTag.textContent = 'CAM 01 • BUILD-UP PLAY';
+            if (caption) caption.textContent = 'Thread-the-needle through ball into the attacking third...';
+
+            if (blueMid) {
+              blueMid.mesh.position.set(4 + p1 * 10, 0, -9 + p1 * 3);
+              blueMid.vel.set(7.5, 0, 2.2);
+              blueMid.facingAngle = Math.atan2(1, 0.3);
+              this.animateAthleteBody(blueMid, dt);
+            }
+            if (blueStriker) {
+              blueStriker.mesh.position.set(12 + p1 * 13, 0, 5 - p1 * 4.2);
+              blueStriker.vel.set(9.2, 0, -2.5);
+              blueStriker.facingAngle = Math.atan2(1, -0.25);
+              this.animateAthleteBody(blueStriker, dt);
+            }
+            if (redDef1) {
+              redDef1.mesh.position.set(22 + p1 * 6, 0, -3 + p1 * 2.5);
+              redDef1.vel.set(5.2, 0, 1.8);
+              redDef1.facingAngle = Math.atan2(1, 0.2);
+              this.animateAthleteBody(redDef1, dt);
+            }
+
+            this.ball.pos.set(6 + p1 * 18, PITCH.BALL_RADIUS + Math.sin(p1 * Math.PI) * 0.35, -7 + p1 * 7.8);
+            this.camera.position.set(14 + p1 * 9, 6.2, 16 - p1 * 3.5);
+            this.camera.lookAt(this.ball.pos.x + 4, 1.2, this.ball.pos.z);
+          } else if (t < this.phase1EndTime) {
+            // Beat 2: Curling Top-Bin Strike & Celebration
+            const p2 = Math.min(1, (t - 2.2) / 2.3);
+            if (camTag) camTag.textContent = 'CAM 02 • TOP-BIN FINISH';
+            if (caption) caption.textContent = 'Curled into the upper ninety past the outstretched keeper!';
+
+            if (blueStriker) {
+              blueStriker.mesh.position.set(25 + p2 * 4.5, 0, 0.8);
+              blueStriker.vel.set(4.5, 0, 0);
+              blueStriker.facingAngle = Math.PI / 2;
+              if (p2 < 0.22) blueStriker.kickAnimTimer = 0.28;
+              this.animateAthleteBody(blueStriker, dt);
+            }
+
+            const bx = 25.5 + p2 * (PITCH.HALF_LENGTH + 1.2 - 25.5);
+            const by = PITCH.BALL_RADIUS + Math.sin(p2 * Math.PI * 0.65) * 2.55;
+            const bz = 0.8 + Math.sin(p2 * Math.PI) * 3.4 + p2 * 2.5;
+            this.ball.pos.set(bx, by, Math.min(3.4, bz));
+
+            if (redGK) {
+              redGK.mesh.position.set(45.5, 0, p2 * 2.1);
+              redGK.bodyPivot.rotation.x = -p2 * 0.85;
+              redGK.bodyPivot.position.y = 1.02 - p2 * 0.32;
+            }
+
+            if (p2 >= 0.88 && !this.introGoalTriggered) {
+              this.introGoalTriggered = true;
+              if (banner) {
+                banner.classList.remove('opacity-0', 'scale-95');
+                banner.classList.add('opacity-100', 'scale-100');
+              }
+            }
+
+            this.camera.position.set(34 + p2 * 6, 4.4 - p2 * 0.8, 12.5 - p2 * 4.2);
+            this.camera.lookAt(44, 1.8, 1.4);
+          } else if (t < this.videoSequenceStartTime + this.videoSequenceDuration && !this.videoSequenceCompleted) {
+            // Beat 3: video.mp4 Sequence
+            if (!this.videoSequenceStarted) {
+              this.beginVideoSequencePhase();
+            }
+            if (camTag) camTag.textContent = 'CAM 03 • S.S CREATIONS';
+            if (caption) caption.textContent = 'Gaming Content Made For Your Entertainment';
+          } else {
+            // Beat 4: Portrait 9:16 Blur Outro ("This Game Is AI Generated")
+            if (!this.videoSequenceCompleted) {
+              this.jumpToPortraitOutro();
+            }
+            if (camTag) camTag.textContent = 'OUTRO • AI SHOWCASE';
+            if (caption) caption.textContent = 'This Game Is AI Generated';
+
+            const outro = document.getElementById('intro-portrait-outro');
+            const outroCard = document.getElementById('intro-portrait-card');
+            if (outro && outroCard) {
+              outro.classList.remove('opacity-0', 'pointer-events-none');
+              outroCard.classList.remove('scale-95', 'opacity-0');
+              outroCard.classList.add('scale-100', 'opacity-100');
+            }
+
+            const elapsedOutro = t - (this.outroEnteredAt !== null ? this.outroEnteredAt : t);
+            const remaining = Math.max(0, Math.ceil(this.outroHoldDuration - elapsedOutro));
+            const cdEl = document.getElementById('intro-outro-countdown');
+            if (cdEl) {
+              cdEl.textContent = remaining > 0 ? `Entering arena in ${remaining}s...` : 'Entering arena...';
+            }
+
+            if (elapsedOutro >= this.outroHoldDuration) {
+              this.finishIntroClip();
+              return;
+            }
+          }
+
+          if (this.ballMesh) {
+            this.ballMesh.position.copy(this.ball.pos);
+            this.ballMesh.rotation.z -= dt * 8;
+          }
+          if (this.ballShadow) {
+            this.ballShadow.position.set(this.ball.pos.x, 0.02, this.ball.pos.z);
+          }
+        }
+
+        updateLobbyBackdrop(dt) {
+          const angle = performance.now() * 0.00016;
+          const radius = 58;
+          this.camera.position.set(
+            Math.cos(angle) * radius,
+            26 + Math.sin(angle * 2) * 3.5,
+            Math.sin(angle) * radius
+          );
+          this.camera.lookAt(0, 1.5, 0);
+
+          if (this.lobbyParticles) {
+            this.lobbyParticles.rotation.y += dt * 0.035;
+          }
+          if (this.ballMesh) {
+            this.ballMesh.position.copy(this.ball.pos);
+          }
+          if (this.ballShadow) {
+            this.ballShadow.position.set(this.ball.pos.x, 0.02, this.ball.pos.z);
+          }
+        }
+
+        enterModeSelectLobby() {
+          this.stage = 'lobby';
+          document.getElementById('intro-screen').classList.add('hidden');
+          document.getElementById('login-screen').classList.add('hidden');
+          document.getElementById('match-hud').classList.add('hidden');
+
+          document.getElementById('mode-screen').classList.remove('hidden');
+          document.getElementById('chat-dock').classList.remove('hidden');
+          document.getElementById('leaderboard-dock').classList.remove('hidden');
+
+          this.setSquadVisibilityForMode('kickoff');
+          this.players.forEach((p) => {
+            p.mesh.position.copy(p.homePos);
+            p.vel.set(0, 0, 0);
+            p.slideTimer = 0;
+          });
+          this.ball.owner = null;
+          this.ball.pos.set(0, PITCH.BALL_RADIUS, 0);
+          this.ball.vel.set(0, 0, 0);
+
+          this.updateAccountBadgesUI();
+          this.renderChat();
+          this.renderLeaderboard();
+        }
+
+        updateAccountBadgesUI() {
+          if (!this.currentUser) return;
+          const { username, isOwner } = this.currentUser;
+
+          document.getElementById('mode-player-name').textContent = username;
+          document.getElementById('mode-avatar-initials').textContent = username.slice(0, 2).toUpperCase();
+
+          const roleBadge = document.getElementById('mode-role-badge');
+          if (isOwner) {
+            roleBadge.textContent = 'OWNER';
+            roleBadge.className = 'rounded-full bg-amber-400/20 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-amber-300';
+          } else {
+            roleBadge.textContent = 'PLAYER';
+            roleBadge.className = 'rounded-full bg-sky-500/20 border border-sky-400/30 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-sky-300';
+          }
+
+          const titleObj = this.getUserTitleObj(username);
+          const modeTitleEl = document.getElementById('mode-title-badge');
+          if (titleObj) {
+            const st = TITLE_STYLES[titleObj.color] || TITLE_STYLES.gold;
+            modeTitleEl.textContent = titleObj.name;
+            modeTitleEl.className = `rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide ${st.classes}`;
+            modeTitleEl.classList.remove('hidden');
+          } else {
+            modeTitleEl.classList.add('hidden');
+          }
+        }
+
+        startMatch() {
+          this.stage = 'match';
+          document.getElementById('mode-screen').classList.add('hidden');
+          document.getElementById('intro-screen').classList.add('hidden');
+          document.getElementById('match-hud').classList.remove('hidden');
+          document.getElementById('chat-dock').classList.remove('hidden');
+          document.getElementById('leaderboard-dock').classList.remove('hidden');
+
+          const cfg = MODES_CONFIG[this.selectedMode] || MODES_CONFIG.kickoff;
+          const isSoloPractice = this.selectedMode === 'practice';
+
+          this.scoreBlue = 0;
+          this.scoreRed = 0;
+          this.matchTimeRemaining = cfg.duration;
+          this.goalResetTimer = 0;
+          this.idleSeconds = 0;
+          this.isAfkPaused = false;
+          this.cancelShotCharge();
+
+          document.getElementById('hud-mode-tag').textContent = cfg.name.toUpperCase();
+          document.getElementById('hud-blue-label').textContent = isSoloPractice ? 'SOLO GOALS' : 'BLUE';
+          document.getElementById('hud-red-side').classList.toggle('hidden', isSoloPractice);
+          document.getElementById('btn-pass').classList.toggle('hidden', isSoloPractice);
+          document.getElementById('btn-call-pass').classList.toggle('hidden', isSoloPractice);
+          document.getElementById('btn-tackle').classList.toggle('hidden', isSoloPractice);
+          document.getElementById('btn-reset-ball').classList.toggle('hidden', !isSoloPractice);
+
+          this.setSquadVisibilityForMode(this.selectedMode);
+          this.updateScoreboardUI();
+          this.updateClockUI();
+
+          if (isSoloPractice) {
+            this.soloSpotIndex = 0;
+            this.placeUserAtSoloSpot(SOLO_SHOT_SPOTS[0], false);
+            this.showToast('Solo Practice: Hold Shoot for Top Bin — Hold Too Long = Too High!');
+          } else {
+            this.resetPositionsForKickoff('blue');
+            this.showToast(`${cfg.name} — Kickoff!`);
+          }
+
+          this.renderLeaderboard();
+          this.renderChat();
+        }
+
+        setSquadVisibilityForMode(mode) {
+          const isSolo = mode === 'practice';
+          this.players.forEach((p) => {
+            p.mesh.visible = isSolo ? p.isUser : true;
+          });
+        }
+
+        placeUserAtSoloSpot(spot, announce) {
+          if (!this.userAthlete) return;
+          this.userAthlete.mesh.position.set(spot.px, 0, spot.pz);
+          this.userAthlete.vel.set(0, 0, 0);
+          this.userAthlete.slideTimer = 0;
+          this.userAthlete.stunTimer = 0;
+
+          const angleToGoal = Math.atan2(PITCH.HALF_LENGTH - spot.px, -spot.pz);
+          this.userAthlete.facingAngle = angleToGoal;
+          this.cameraYaw = angleToGoal + Math.PI;
+
+          this.ball.pos.set(spot.bx, PITCH.BALL_RADIUS, spot.bz);
+          this.ball.vel.set(0, 0, 0);
+          this.ball.owner = this.userAthlete;
+          this.ball.lastTouchTeam = 'blue';
+          this.ball.lastTouchPlayer = this.currentUser ? this.currentUser.username : 'Solo Striker';
+
+          if (announce) {
+            this.showToast(`Spot: ${spot.label}`);
+          }
+        }
+
+        advanceSoloPracticeSpot(announce) {
+          this.soloSpotIndex = (this.soloSpotIndex + 1) % SOLO_SHOT_SPOTS.length;
+          this.placeUserAtSoloSpot(SOLO_SHOT_SPOTS[this.soloSpotIndex], announce);
+        }
+
+        // -------------------------------------------------------------------
+        // TITLE STUDIO UI (OWNER FULL STUDIO vs PLAYER OWNED TITLES ONLY)
+        // -------------------------------------------------------------------
+        refreshTitleStudioUI() {
+          if (!this.currentUser) return;
+          const isOwner = Boolean(this.currentUser.isOwner);
+          const badgeEl = document.getElementById('studio-mode-badge');
+          const titleHeadingEl = document.getElementById('studio-modal-title');
+          const subtitleEl = document.getElementById('owned-titles-subtitle');
+          const ownedListEl = document.getElementById('player-owned-titles-list');
+          const ownerControlsEl = document.getElementById('owner-studio-controls');
+
+          if (isOwner) {
+            badgeEl.textContent = 'OWNER TITLE STUDIO';
+            badgeEl.className = 'rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300';
+            titleHeadingEl.textContent = 'Owner Title Studio';
+            subtitleEl.textContent = 'All titles available to equip or grant to players.';
+            ownerControlsEl.classList.remove('hidden');
+          } else {
+            badgeEl.textContent = 'PLAYER TITLES';
+            badgeEl.className = 'rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-300';
+            titleHeadingEl.textContent = 'Your Title Studio';
+            subtitleEl.textContent = 'You only see titles you own (default: Soccer Player + any Owner-granted titles).';
+            ownerControlsEl.classList.add('hidden');
+          }
+
+          const ownedTitles = this.getOwnedTitlesForUser(this.currentUser.username, isOwner);
+          const equippedId = this.userTitles[this.currentUser.username] || null;
+          ownedListEl.innerHTML = '';
+
+          ownedTitles.forEach((t) => {
+            const st = TITLE_STYLES[t.color] || TITLE_STYLES.emerald;
+            const isEquipped = equippedId === t.id;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `btn-action rounded-xl px-3 py-2 text-xs font-extrabold cursor-pointer flex items-center gap-2 ${st.classes} ${isEquipped ? 'ring-2 ring-white' : 'opacity-90 hover:opacity-100'}`;
+            btn.innerHTML = `<span>${this.escapeHTML(t.name)}</span><span class="text-[10px] uppercase opacity-85">${isEquipped ? '(Equipped)' : '(Equip)'}</span>`;
+            btn.addEventListener('click', () => {
+              this.userTitles[this.currentUser.username] = t.id;
+              this.saveUserTitles();
+              this.updateAccountBadgesUI();
+              this.renderLeaderboard();
+              this.renderChat();
+              this.refreshTitleStudioUI();
+              this.showToast(`Equipped "${t.name}"`);
+            });
+            ownedListEl.appendChild(btn);
+          });
+
+          if (!isOwner) return;
+
+          const playerSelect = document.getElementById('grant-player-select');
+          const titleSelect = document.getElementById('grant-title-select');
+          const pillsContainer = document.getElementById('saved-titles-pills');
+
+          const names = new Set(this.leaderboard.map(p => p.username));
+          names.add(this.currentUser.username);
+
+          playerSelect.innerHTML = '';
+          names.forEach((name) => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            playerSelect.appendChild(opt);
+          });
+
+          titleSelect.innerHTML = '';
+          pillsContainer.innerHTML = '';
+          this.titles.forEach((t) => {
+            const opt = document.createElement('option');
+            opt.value = t.id;
+            opt.textContent = t.name;
+            titleSelect.appendChild(opt);
+
+            const st = TITLE_STYLES[t.color] || TITLE_STYLES.gold;
+            const span = document.createElement('span');
+            span.className = `rounded-full px-2.5 py-1 text-[11px] font-extrabold ${st.classes}`;
+            span.textContent = t.name;
+            pillsContainer.appendChild(span);
+          });
+        }
+
+        // -------------------------------------------------------------------
+        // LIVE CHAT & MODERATION
+        // -------------------------------------------------------------------
+        handleSendChat() {
+          const input = document.getElementById('chat-input');
+          const text = input.value.trim();
+          if (!text || !this.currentUser) return;
+
+          if (this.strikes >= 3) {
+            this.showToast('Chat muted due to 3 moderation strikes.');
+            input.value = '';
+            return;
+          }
+
+          const lower = text.toLowerCase();
+          const hasBadWord = PROFANITY_LIST.some(w => lower.includes(w));
+          if (hasBadWord) {
+            this.strikes = Math.min(3, this.strikes + 1);
+            localStorage.setItem(STORAGE_KEYS.STRIKES, String(this.strikes));
+            this.chatMessages.push({
+              sender: 'Referee',
+              text: `Warning (${this.strikes}/3 strikes): Keep club chat sportsmanlike.`,
+              isSystem: true
+            });
+            this.saveChat();
+            this.renderChat();
+            input.value = '';
+            return;
+          }
+
+          this.chatMessages.push({
+            sender: this.currentUser.username,
+            text,
+            isSystem: false
+          });
+          this.saveChat();
+          this.renderChat();
+          input.value = '';
+        }
+
+        renderChat() {
+          const container = document.getElementById('chat-messages');
+          const strikesBadge = document.getElementById('chat-strikes-badge');
+          if (!container) return;
+
+          strikesBadge.textContent = `${this.strikes}/3 Strikes`;
+          container.innerHTML = '';
+
+          this.chatMessages.slice(-40).forEach((msg) => {
+            const row = document.createElement('div');
+            row.className = 'leading-relaxed break-words';
+
+            if (msg.isSystem) {
+              row.innerHTML = `<span class="font-bold text-amber-300">[Club]</span> <span class="text-slate-300">${this.escapeHTML(msg.text)}</span>`;
+            } else {
+              const titleObj = this.getUserTitleObj(msg.sender);
+              let titleHTML = '';
+              if (titleObj) {
+                const st = TITLE_STYLES[titleObj.color] || TITLE_STYLES.gold;
+                titleHTML = `<span class="inline-block rounded-full px-1.5 py-0.2 text-[9px] font-black mr-1 ${st.classes}">${this.escapeHTML(titleObj.name)}</span>`;
+              }
+              const isOwner = Boolean(this.findProtectedOwnerAccount(msg.sender));
+              const nameColor = isOwner ? 'text-amber-300' : 'text-sky-300';
+              row.innerHTML = `${titleHTML}<span class="font-extrabold ${nameColor}">${this.escapeHTML(msg.sender)}:</span> <span class="text-slate-100">${this.escapeHTML(msg.text)}</span>`;
+            }
+
+            container.appendChild(row);
+          });
+
+          container.scrollTop = container.scrollHeight;
+        }
+
+        // -------------------------------------------------------------------
+        // LEADERBOARD & ANTI-AFK PLAYTIME FORMATTING
+        // -------------------------------------------------------------------
+        formatDuration(totalSec) {
+          const sec = Math.floor(totalSec);
+          const mins = Math.floor(sec / 60);
+          const rem = sec % 60;
+          return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+        }
+
+        renderLeaderboard() {
+          const list = document.getElementById('leaderboard-list');
+          if (!list) return;
+
+          const sorted = [...this.leaderboard].sort((a, b) => {
+            if (b.goals !== a.goals) return b.goals - a.goals;
+            return b.activeSeconds - a.activeSeconds;
+          });
+
+          list.innerHTML = '';
+          sorted.slice(0, 12).forEach((entry, idx) => {
+            const row = document.createElement('div');
+            const isMe = this.currentUser && entry.username === this.currentUser.username;
+            row.className = `grid grid-cols-12 items-center px-3 py-2 text-xs ${isMe ? 'bg-emerald-500/10' : ''}`;
+
+            const titleObj = this.getUserTitleObj(entry.username);
+            let titleSpan = '';
+            if (titleObj) {
+              const st = TITLE_STYLES[titleObj.color] || TITLE_STYLES.gold;
+              titleSpan = `<span class="mt-0.5 inline-block rounded-full px-1.5 py-0.2 text-[9px] font-black ${st.classes}">${this.escapeHTML(titleObj.name)}</span>`;
+            }
+
+            row.innerHTML = `
+              <div class="col-span-6 pr-1 min-w-0">
+                <div class="truncate font-extrabold ${isMe ? 'text-emerald-300' : 'text-slate-100'}">
+                  <span class="text-slate-500 mr-1">#${idx + 1}</span>${this.escapeHTML(entry.username)}
+                </div>
+                ${titleSpan}
+              </div>
+              <div class="col-span-3 text-right font-black text-amber-300 tabular-nums">${entry.goals}</div>
+              <div class="col-span-3 text-right font-bold text-slate-300 tabular-nums">${this.formatDuration(entry.activeSeconds)}</div>
+            `;
+            list.appendChild(row);
+          });
+        }
+
+        // -------------------------------------------------------------------
+        // THREE.JS SCENE & REALISTIC ARTICULATED 3D ATHLETE BUILDER
+        // -------------------------------------------------------------------
+        initThreeScene() {
+          const canvas = document.getElementById('game-canvas');
+          this.scene = new THREE.Scene();
+          this.scene.background = new THREE.Color(0x091324);
+          this.scene.fog = new THREE.FogExp2(0x091324, 0.0058);
+
+          this.camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 340);
+
+          this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          this.renderer.shadowMap.enabled = true;
+          this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+          const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x14532d, 0.82);
+          this.scene.add(hemiLight);
+
+          const sunLight = new THREE.DirectionalLight(0xffffff, 1.08);
+          sunLight.position.set(28, 52, 26);
+          sunLight.castShadow = true;
+          sunLight.shadow.mapSize.width = 2048;
+          sunLight.shadow.mapSize.height = 2048;
+          sunLight.shadow.camera.near = 5;
+          sunLight.shadow.camera.far = 140;
+          const d = 56;
+          sunLight.shadow.camera.left = -d;
+          sunLight.shadow.camera.right = d;
+          sunLight.shadow.camera.top = d;
+          sunLight.shadow.camera.bottom = -d;
+          this.scene.add(sunLight);
+
+          [
+            [-55, 29, -37],
+            [55, 29, -37],
+            [-55, 29, 37],
+            [55, 29, 37]
+          ].forEach(([fx, fy, fz]) => {
+            const spot = new THREE.PointLight(0xe0f2fe, 0.38, 115);
+            spot.position.set(fx, fy, fz);
+            this.scene.add(spot);
+
+            const mast = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.35, 0.55, fy, 10),
+              new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 })
+            );
+            mast.position.set(fx, fy / 2, fz);
+            this.scene.add(mast);
+
+            const bank = new THREE.Mesh(
+              new THREE.BoxGeometry(3.2, 1.6, 0.8),
+              new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+            );
+            bank.position.set(fx, fy, fz);
+            bank.lookAt(0, 0, 0);
+            this.scene.add(bank);
+          });
+
+          const pCount = 220;
+          const pGeo = new THREE.BufferGeometry();
+          const pPositions = new Float32Array(pCount * 3);
+          for (let i = 0; i < pCount; i++) {
+            pPositions[i * 3] = (Math.random() - 0.5) * 140;
+            pPositions[i * 3 + 1] = 2 + Math.random() * 34;
+            pPositions[i * 3 + 2] = (Math.random() - 0.5) * 100;
+          }
+          pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+          const pMat = new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.35, transparent: true, opacity: 0.55 });
+          this.lobbyParticles = new THREE.Points(pGeo, pMat);
+          this.scene.add(this.lobbyParticles);
+
+          this.buildStadiumPitch();
+          this.buildSoccerBall();
+          this.spawnSquads();
+        }
+
+        buildStadiumPitch() {
+          const surroundGeo = new THREE.PlaneGeometry(190, 150);
+          const surroundMat = new THREE.MeshStandardMaterial({ color: 0x0b1221, roughness: 0.9 });
+          const surround = new THREE.Mesh(surroundGeo, surroundMat);
+          surround.rotation.x = -Math.PI / 2;
+          surround.position.y = -0.04;
+          this.scene.add(surround);
+
+          const standMat = new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.75 });
+          const tierMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
+
+          const northStand = new THREE.Mesh(new THREE.BoxGeometry(116, 9, 12), standMat);
+          northStand.position.set(0, 4.5, -PITCH.HALF_WIDTH - 10);
+          this.scene.add(northStand);
+
+          const southStand = northStand.clone();
+          southStand.position.z = PITCH.HALF_WIDTH + 10;
+          this.scene.add(southStand);
+
+          const westStand = new THREE.Mesh(new THREE.BoxGeometry(12, 9, 76), tierMat);
+          westStand.position.set(-PITCH.HALF_LENGTH - 11, 4.5, 0);
+          this.scene.add(westStand);
+
+          const eastStand = westStand.clone();
+          eastStand.position.x = PITCH.HALF_LENGTH + 11;
+          this.scene.add(eastStand);
+
+          const turfCanvas = document.createElement('canvas');
+          turfCanvas.width = 1024;
+          turfCanvas.height = 512;
+          const ctx = turfCanvas.getContext('2d');
+
+          const stripes = 16;
+          const stripeW = turfCanvas.width / stripes;
+          for (let i = 0; i < stripes; i++) {
+            ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
+            ctx.fillRect(i * stripeW, 0, stripeW, turfCanvas.height);
+          }
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.lineWidth = 5;
+          const pad = 24;
+          const w = turfCanvas.width - pad * 2;
+          const h = turfCanvas.height - pad * 2;
+          ctx.strokeRect(pad, pad, w, h);
+
+          ctx.beginPath();
+          ctx.moveTo(turfCanvas.width / 2, pad);
+          ctx.lineTo(turfCanvas.width / 2, turfCanvas.height - pad);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(turfCanvas.width / 2, turfCanvas.height / 2, 68, 0, Math.PI * 2);
+          ctx.stroke();
+
+          const boxW = 145;
+          const boxH = 240;
+          ctx.strokeRect(pad, (turfCanvas.height - boxH) / 2, boxW, boxH);
+          ctx.strokeRect(turfCanvas.width - pad - boxW, (turfCanvas.height - boxH) / 2, boxW, boxH);
+
+          const turfTex = new THREE.CanvasTexture(turfCanvas);
+          turfTex.anisotropy = 8;
+
+          const pitchGeo = new THREE.PlaneGeometry(PITCH.HALF_LENGTH * 2 + 4, PITCH.HALF_WIDTH * 2 + 4);
+          const pitchMat = new THREE.MeshStandardMaterial({ map: turfTex, roughness: 0.82, metalness: 0.05 });
+          const pitchMesh = new THREE.Mesh(pitchGeo, pitchMat);
+          pitchMesh.rotation.x = -Math.PI / 2;
+          pitchMesh.receiveShadow = true;
+          this.scene.add(pitchMesh);
+
+          const boardMat = new THREE.MeshStandardMaterial({
+            color: 0x0f172a,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.28,
+            roughness: 0.35
+          });
+          const northBoard = new THREE.Mesh(new THREE.BoxGeometry(PITCH.HALF_LENGTH * 2 + 8, 1.1, 0.5), boardMat);
+          northBoard.position.set(0, 0.55, -PITCH.HALF_WIDTH - 2.5);
+          this.scene.add(northBoard);
+
+          const southBoard = northBoard.clone();
+          southBoard.position.z = PITCH.HALF_WIDTH + 2.5;
+          this.scene.add(southBoard);
+
+          this.buildGoalFrame(-PITCH.HALF_LENGTH, 0x38bdf8);
+          this.buildGoalFrame(PITCH.HALF_LENGTH, 0xfb7185);
+        }
+
+        buildGoalFrame(goalX, accentHex) {
+          const dir = goalX < 0 ? -1 : 1;
+          const postMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.4 });
+          const netMat = new THREE.MeshBasicMaterial({
+            color: accentHex,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.32
+          });
+
+          const group = new THREE.Group();
+          const halfW = PITCH.GOAL_WIDTH / 2;
+          const h = PITCH.GOAL_HEIGHT;
+          const d = PITCH.GOAL_DEPTH;
+
+          const postGeo = new THREE.CylinderGeometry(0.11, 0.11, h, 14);
+          const leftPost = new THREE.Mesh(postGeo, postMat);
+          leftPost.position.set(goalX, h / 2, -halfW);
+          leftPost.castShadow = true;
+          group.add(leftPost);
+
+          const rightPost = new THREE.Mesh(postGeo, postMat);
+          rightPost.position.set(goalX, h / 2, halfW);
+          rightPost.castShadow = true;
+          group.add(rightPost);
+
+          const barGeo = new THREE.CylinderGeometry(0.11, 0.11, PITCH.GOAL_WIDTH + 0.22, 14);
+          const crossbar = new THREE.Mesh(barGeo, postMat);
+          crossbar.rotation.x = Math.PI / 2;
+          crossbar.position.set(goalX, h, 0);
+          crossbar.castShadow = true;
+          group.add(crossbar);
+
+          const netGeo = new THREE.BoxGeometry(d, h, PITCH.GOAL_WIDTH, 6, 5, 10);
+          const netMesh = new THREE.Mesh(netGeo, netMat);
+          netMesh.position.set(goalX + dir * (d / 2), h / 2, 0);
+          group.add(netMesh);
+
+          this.scene.add(group);
+        }
+
+        buildSoccerBall() {
+          const ballCanvas = document.createElement('canvas');
+          ballCanvas.width = 256;
+          ballCanvas.height = 128;
+          const ctx = ballCanvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, 256, 128);
+          ctx.fillStyle = '#111827';
+          for (let x = 16; x < 256; x += 48) {
+            for (let y = 18; y < 128; y += 44) {
+              ctx.beginPath();
+              ctx.arc(x + ((y / 44) % 2) * 20, y, 11, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          const tex = new THREE.CanvasTexture(ballCanvas);
+          const geo = new THREE.SphereGeometry(PITCH.BALL_RADIUS, 24, 24);
+          const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.1 });
+          this.ballMesh = new THREE.Mesh(geo, mat);
+          this.ballMesh.castShadow = true;
+          this.scene.add(this.ballMesh);
+
+          const shGeo = new THREE.CircleGeometry(PITCH.BALL_RADIUS * 1.15, 18);
+          const shMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 });
+          this.ballShadow = new THREE.Mesh(shGeo, shMat);
+          this.ballShadow.rotation.x = -Math.PI / 2;
+          this.ballShadow.position.y = 0.02;
+          this.scene.add(this.ballShadow);
+        }
+
+        /**
+         * Helper for Three.js r128 smooth capsule geometry using CylinderGeometry + SphereGeometry
+         * (never THREE.CapsuleGeometry).
+         */
+        createSmoothCapsule(radius, length, mat, capSegments = 12, radialSegments = 16) {
+          const group = new THREE.Group();
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, radialSegments), mat);
+          cyl.castShadow = true;
+          group.add(cyl);
+
+          const topCap = new THREE.Mesh(new THREE.SphereGeometry(radius, radialSegments, capSegments), mat);
+          topCap.position.y = length / 2;
+          topCap.castShadow = true;
+          group.add(topCap);
+
+          const botCap = new THREE.Mesh(new THREE.SphereGeometry(radius, radialSegments, capSegments), mat);
+          botCap.position.y = -length / 2;
+          botCap.castShadow = true;
+          group.add(botCap);
+
+          return group;
+        }
+
+        /**
+         * Builds a realistic articulated 3D human athlete using ONLY CylinderGeometry,
+         * SphereGeometry, and BoxGeometry (zero CapsuleGeometry calls).
+         */
+        createRealisticAthlete(options) {
+          const { team, role, isUser, number, skinHex, hairHex } = options;
+          const root = new THREE.Group();
+
+          const kitPrimary = role === 'GK'
+            ? (team === 'blue' ? 0xfacc15 : 0x34d399)
+            : (team === 'blue' ? 0x0284c7 : 0xe11d48);
+          const kitSecondary = team === 'blue' ? 0x0f172a : 0xffffff;
+
+          const jerseyMat = new THREE.MeshStandardMaterial({ color: kitPrimary, roughness: 0.52 });
+          const shortsMat = new THREE.MeshStandardMaterial({ color: kitSecondary, roughness: 0.6 });
+          const skinMat = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.58 });
+          const hairMat = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.85 });
+          const sockMat = new THREE.MeshStandardMaterial({ color: kitPrimary, roughness: 0.65 });
+          const bootMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35, metalness: 0.2 });
+
+          const bodyPivot = new THREE.Group();
+          bodyPivot.position.y = 1.02;
+          root.add(bodyPivot);
+
+          const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.22, 16), shortsMat);
+          pelvis.position.y = 0.04;
+          pelvis.castShadow = true;
+          bodyPivot.add(pelvis);
+
+          const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.19, 0.56, 18), jerseyMat);
+          torso.position.y = 0.42;
+          torso.scale.set(1.12, 1.0, 0.72);
+          torso.castShadow = true;
+          bodyPivot.add(torso);
+
+          const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), jerseyMat);
+          shoulders.position.y = 0.67;
+          shoulders.scale.set(1.18, 0.52, 0.75);
+          shoulders.castShadow = true;
+          bodyPivot.add(shoulders);
+
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.12, 12), skinMat);
+          neck.position.y = 0.80;
+          bodyPivot.add(neck);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.y = 0.96;
+          bodyPivot.add(headGroup);
+
+          const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 18), skinMat);
+          cranium.scale.set(0.92, 1.08, 0.98);
+          cranium.castShadow = true;
+          headGroup.add(cranium);
+
+          const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.151, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+          hairCap.position.set(0, 0.02, -0.015);
+          hairCap.rotation.x = -0.18;
+          headGroup.add(hairCap);
+
+          const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+          const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), eyeMat);
+          leftEye.position.set(-0.048, 0.01, 0.132);
+          headGroup.add(leftEye);
+
+          const rightEye = leftEye.clone();
+          rightEye.position.x = 0.048;
+          headGroup.add(rightEye);
+
+          const buildArm = (side) => {
+            const shoulderPivot = new THREE.Group();
+            shoulderPivot.position.set(side * 0.30, 0.66, 0);
+
+            const deltoid = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 12), jerseyMat);
+            shoulderPivot.add(deltoid);
+
+            const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.28, 12), skinMat);
+            upperArm.position.y = -0.15;
+            upperArm.castShadow = true;
+            shoulderPivot.add(upperArm);
+
+            const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.068, 0.14, 12), jerseyMat);
+            sleeve.position.y = -0.07;
+            shoulderPivot.add(sleeve);
+
+            const elbowPivot = new THREE.Group();
+            elbowPivot.position.y = -0.29;
+            elbowPivot.rotation.x = -0.28;
+            shoulderPivot.add(elbowPivot);
+
+            const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.042, 0.25, 12), skinMat);
+            forearm.position.y = -0.12;
+            forearm.castShadow = true;
+            elbowPivot.add(forearm);
+
+            const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), skinMat);
+            hand.position.y = -0.26;
+            hand.scale.set(0.85, 1.2, 0.65);
+            elbowPivot.add(hand);
+
+            bodyPivot.add(shoulderPivot);
+            return { shoulderPivot, elbowPivot };
+          };
+
+          const leftArm = buildArm(-1);
+          const rightArm = buildArm(1);
+
+          const buildLeg = (side) => {
+            const hipPivot = new THREE.Group();
+            hipPivot.position.set(side * 0.125, -0.04, 0);
+
+            const shortsLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.092, 0.22, 14), shortsMat);
+            shortsLeg.position.y = -0.10;
+            shortsLeg.castShadow = true;
+            hipPivot.add(shortsLeg);
+
+            const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.070, 0.36, 14), skinMat);
+            thigh.position.y = -0.22;
+            thigh.castShadow = true;
+            hipPivot.add(thigh);
+
+            const kneePivot = new THREE.Group();
+            kneePivot.position.y = -0.41;
+            hipPivot.add(kneePivot);
+
+            const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(0.066, 12, 12), skinMat);
+            kneePivot.add(kneeJoint);
+
+            const shinSock = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.048, 0.42, 14), sockMat);
+            shinSock.position.y = -0.21;
+            shinSock.castShadow = true;
+            kneePivot.add(shinSock);
+
+            const bootGroup = new THREE.Group();
+            bootGroup.position.set(0, -0.44, 0.045);
+
+            const bootSole = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.065, 0.24), bootMat);
+            bootSole.castShadow = true;
+            bootGroup.add(bootSole);
+
+            const bootToe = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), bootMat);
+            bootToe.position.set(0, -0.005, 0.11);
+            bootToe.scale.set(1.0, 0.65, 1.2);
+            bootGroup.add(bootToe);
+
+            kneePivot.add(bootGroup);
+
+            bodyPivot.add(hipPivot);
+            return { hipPivot, kneePivot };
+          };
+
+          const leftLeg = buildLeg(-1);
+          const rightLeg = buildLeg(1);
+
+          if (isUser) {
+            const ringGeo = new THREE.RingGeometry(0.58, 0.74, 28);
+            const ringMat = new THREE.MeshBasicMaterial({
+              color: 0x34d399,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: 0.85
+            });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.y = 0.03;
+            root.add(ring);
+          }
+
+          this.scene.add(root);
+
+          return {
+            mesh: root,
+            bodyPivot,
+            leftArm,
+            rightArm,
+            leftLeg,
+            rightLeg,
+            team,
+            role,
+            isUser: Boolean(isUser),
+            number,
+            homePos: new THREE.Vector3(),
+            vel: new THREE.Vector3(),
+            facingAngle: team === 'blue' ? Math.PI / 2 : -Math.PI / 2,
+            stamina: 100,
+            slideTimer: 0,
+            stunTimer: 0,
+            kickAnimTimer: 0,
+            gkHoldTimer: 0,
+            walkCycle: Math.random() * Math.PI * 2
+          };
+        }
+
+        spawnSquads() {
+          const skinPalette = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
+          const hairPalette = [0x111827, 0x3b2f2f, 0x78350f, 0xd97706];
+
+          const roster = [
+            { team: 'blue', role: 'GK', isUser: false, number: 1, hx: -45.5, hz: 0 },
+            { team: 'blue', role: 'DEF', isUser: false, number: 4, hx: -26, hz: -11 },
+            { team: 'blue', role: 'DEF', isUser: false, number: 5, hx: -26, hz: 11 },
+            { team: 'blue', role: 'FWD', isUser: true, number: 10, hx: -6, hz: 0 },
+            { team: 'blue', role: 'FWD', isUser: false, number: 9, hx: -10, hz: 12 },
+
+            { team: 'red', role: 'GK', isUser: false, number: 1, hx: 45.5, hz: 0 },
+            { team: 'red', role: 'DEF', isUser: false, number: 3, hx: 26, hz: -11 },
+            { team: 'red', role: 'DEF', isUser: false, number: 6, hx: 26, hz: 11 },
+            { team: 'red', role: 'FWD', isUser: false, number: 7, hx: 12, hz: -10 },
+            { team: 'red', role: 'FWD', isUser: false, number: 11, hx: 12, hz: 10 }
+          ];
+
+          this.players = roster.map((r, i) => {
+            const athlete = this.createRealisticAthlete({
+              team: r.team,
+              role: r.role,
+              isUser: r.isUser,
+              number: r.number,
+              skinHex: skinPalette[i % skinPalette.length],
+              hairHex: hairPalette[i % hairPalette.length]
+            });
+            athlete.homePos.set(r.hx, 0, r.hz);
+            athlete.mesh.position.copy(athlete.homePos);
+            if (r.isUser) {
+              this.userAthlete = athlete;
+            }
+            return athlete;
+          });
+        }
+
+        resetPositionsForKickoff(kickoffTeam) {
+          this.ball.pos.set(0, PITCH.BALL_RADIUS, 0);
+          this.ball.vel.set(0, 0, 0);
+          this.ball.owner = null;
+          this.ball.lastTouchTeam = null;
+          this.cancelShotCharge();
+
+          this.players.forEach((p) => {
+            p.mesh.position.copy(p.homePos);
+            p.vel.set(0, 0, 0);
+            p.slideTimer = 0;
+            p.stunTimer = 0;
+            p.gkHoldTimer = 0;
+            p.facingAngle = p.team === 'blue' ? Math.PI / 2 : -Math.PI / 2;
+          });
+
+          if (kickoffTeam === 'blue' && this.userAthlete) {
+            this.userAthlete.mesh.position.set(-1.2, 0, 0);
+            this.ball.owner = this.userAthlete;
+            this.ball.lastTouchTeam = 'blue';
+            this.cameraYaw = -Math.PI / 2;
+          } else {
+            const redStriker = this.players.find(p => p.team === 'red' && p.role === 'FWD');
+            if (redStriker) {
+              redStriker.mesh.position.set(1.2, 0, 0);
+              this.ball.owner = redStriker;
+              this.ball.lastTouchTeam = 'red';
+            }
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // HOLD-TO-SHOOT: TOP BIN SWEET SPOT vs. OVERCHARGED "TOO HIGH!"
+        // -------------------------------------------------------------------
+        cancelShotCharge() {
+          this.isChargingShot = false;
+          this.shotCharge = 0;
+          const bar = document.getElementById('shot-power-bar');
+          const lbl = document.getElementById('shot-zone-label');
+          if (bar) {
+            bar.style.width = '0%';
+            bar.className = 'relative h-full w-0 bg-emerald-400 transition-all duration-75';
+          }
+          if (lbl) {
+            lbl.textContent = 'READY';
+            lbl.className = 'w-16 text-[10px] font-black uppercase tracking-wider text-slate-400 tabular-nums';
+          }
+        }
+
+        updateShotChargeHUD() {
+          const bar = document.getElementById('shot-power-bar');
+          const lbl = document.getElementById('shot-zone-label');
+          if (!bar || !lbl) return;
+
+          const clampedPct = Math.min(100, Math.round(this.shotCharge * 100));
+          bar.style.width = `${clampedPct}%`;
+
+          if (!this.isChargingShot && this.shotCharge <= 0.01) {
+            bar.className = 'relative h-full w-0 bg-emerald-400 transition-all duration-75';
+            lbl.textContent = 'READY';
+            lbl.className = 'w-16 text-[10px] font-black uppercase tracking-wider text-slate-400 tabular-nums';
+            return;
+          }
+
+          if (this.shotCharge > 0.88) {
+            bar.className = 'relative h-full bg-rose-500 transition-all duration-75';
+            lbl.textContent = 'TOO HIGH!';
+            lbl.className = 'w-16 text-[10px] font-black uppercase tracking-wider text-rose-400 tabular-nums';
+          } else if (this.shotCharge >= 0.35) {
+            bar.className = 'relative h-full bg-emerald-400 transition-all duration-75';
+            lbl.textContent = 'TOP BIN';
+            lbl.className = 'w-16 text-[10px] font-black uppercase tracking-wider text-emerald-300 tabular-nums';
+          } else {
+            bar.className = 'relative h-full bg-sky-400 transition-all duration-75';
+            lbl.textContent = 'LOW/MID';
+            lbl.className = 'w-16 text-[10px] font-black uppercase tracking-wider text-sky-300 tabular-nums';
+          }
+        }
+
+        releaseShot() {
+          const charge = this.shotCharge;
+          this.isChargingShot = false;
+          this.shotCharge = 0;
+          this.updateShotChargeHUD();
+
+          if (!this.userAthlete || this.shootCooldown > 0) return;
+          const distToBall = this.userAthlete.mesh.position.distanceTo(this.ball.pos);
+          if (this.ball.owner !== this.userAthlete && distToBall > 2.45) return;
+
+          const goalX = PITCH.HALF_LENGTH;
+          const forwardDir = new THREE.Vector3(
+            Math.sin(this.userAthlete.facingAngle),
+            0,
+            Math.cos(this.userAthlete.facingAngle)
+          ).normalize();
+
+          const lateralInput = (this.keys['KeyD'] || this.keys['ArrowRight'] ? 1 : 0) -
+                               (this.keys['KeyA'] || this.keys['ArrowLeft'] ? 1 : 0);
+          const aimSide = lateralInput !== 0
+            ? Math.sign(lateralInput) * 3.15
+            : (forwardDir.z >= 0 ? 2.85 : -2.85);
+
+          const isTooHigh = charge > 0.88;
+          const isTopBin = charge >= 0.35 && charge <= 0.88;
+
+          let targetY = 1.35;
+          let targetZ = Math.max(-3.3, Math.min(3.3, aimSide));
+          let speed = 23 + Math.min(1.0, charge) * 14;
+          let liftVy = 2.4;
+
+          if (isTopBin) {
+            const binNorm = (charge - 0.35) / (0.88 - 0.35);
+            targetY = 2.38 + binNorm * 0.34;
+            targetZ = aimSide;
+            speed = 28 + binNorm * 8.5;
+
+            const dx = Math.max(8, goalX - this.ball.pos.x);
+            const flightTime = dx / Math.max(12, speed * Math.max(0.45, Math.abs(forwardDir.x > 0.2 ? forwardDir.x : 0.85)));
+            liftVy = (targetY - this.ball.pos.y + 0.5 * 21.5 * flightTime * flightTime) / Math.max(0.35, flightTime);
+          } else if (isTooHigh) {
+            const overAmt = Math.min(0.4, charge - 0.88);
+            targetY = 4.9 + overAmt * 6.5;
+            targetZ = aimSide * 0.65;
+            speed = 36 + overAmt * 8;
+
+            const dx = Math.max(8, goalX - this.ball.pos.x);
+            const flightTime = dx / Math.max(14, speed * 0.82);
+            liftVy = (targetY - this.ball.pos.y + 0.5 * 21.5 * flightTime * flightTime) / Math.max(0.35, flightTime);
+          } else {
+            targetY = 0.85 + charge * 2.2;
+            speed = 21 + charge * 12;
+            liftVy = 1.6 + charge * 3.0;
+          }
+
+          const aimPoint = new THREE.Vector3(goalX, targetY, targetZ);
+          const horizToGoal = new THREE.Vector2(aimPoint.x - this.ball.pos.x, aimPoint.z - this.ball.pos.z).normalize();
+
+          const fwd2D = new THREE.Vector2(forwardDir.x, forwardDir.z).normalize();
+          if (fwd2D.lengthSq() > 0.01 && fwd2D.x > -0.1) {
+            horizToGoal.lerp(fwd2D, 0.25).normalize();
+          }
+
+          this.ball.owner = null;
+          this.ball.lastTouchTeam = 'blue';
+          this.ball.lastTouchPlayer = this.currentUser ? this.currentUser.username : 'Blue #10';
+          this.ball.vel.set(horizToGoal.x * speed, liftVy, horizToGoal.y * speed);
+
+          this.shootCooldown = 0.35;
+          this.shootGraceTimer = 0.26;
+          this.userAthlete.kickAnimTimer = 0.32;
+
+          if (isTooHigh) {
+            this.showToast('Held Too Long! Skied Too High!');
+          } else if (isTopBin) {
+            this.showToast('TOP BIN STRIKE!');
+          } else {
+            this.showToast('Shot!');
+          }
+        }
+
+        performPass() {
+          if (!this.userAthlete || this.passCooldown > 0 || this.selectedMode === 'practice') return;
+          const distToBall = this.userAthlete.mesh.position.distanceTo(this.ball.pos);
+          if (this.ball.owner !== this.userAthlete && distToBall > 2.4) return;
+
+          const teammates = this.players.filter(p => p.mesh.visible && p.team === 'blue' && p !== this.userAthlete && p.role !== 'GK');
+          let bestMate = null;
+          let bestScore = -Infinity;
+
+          const facingVec = new THREE.Vector3(
+            Math.sin(this.userAthlete.facingAngle),
+            0,
+            Math.cos(this.userAthlete.facingAngle)
+          );
+
+          teammates.forEach((mate) => {
+            const toMate = mate.mesh.position.clone().sub(this.userAthlete.mesh.position);
+            const dist = toMate.length();
+            if (dist < 2 || dist > 52) return;
+            const align = facingVec.dot(toMate.clone().normalize());
+            const forwardBonus = (mate.mesh.position.x - this.userAthlete.mesh.position.x) * 0.04;
+            const score = align * 2.2 + forwardBonus - dist * 0.02;
+            if (score > bestScore) {
+              bestScore = score;
+              bestMate = mate;
+            }
+          });
+
+          let passDir;
+          let passSpeed = 22;
+          if (bestMate) {
+            const leadTarget = bestMate.mesh.position.clone().addScaledVector(bestMate.vel, 0.25);
+            const toTarget = leadTarget.sub(this.ball.pos);
+            passSpeed = Math.max(17, Math.min(28, toTarget.length() * 1.15));
+            passDir = toTarget.normalize();
+          } else {
+            passDir = facingVec.normalize();
+          }
+
+          this.ball.owner = null;
+          this.ball.lastTouchTeam = 'blue';
+          this.ball.vel.set(passDir.x * passSpeed, 0.9, passDir.z * passSpeed);
+          this.passCooldown = 0.3;
+          this.shootGraceTimer = 0.24;
+          this.userAthlete.kickAnimTimer = 0.28;
+          this.showToast('Pass!');
+        }
+
+        triggerCallPass() {
+          if (!this.userAthlete || this.selectedMode === 'practice') return;
+          this.callPassWindow = 1.2;
+
+          if (this.ball.owner && this.ball.owner.mesh.visible && this.ball.owner.team === 'blue' && this.ball.owner !== this.userAthlete) {
+            this.executeAIPassToPlayer(this.ball.owner, this.userAthlete);
+            this.showToast('Teammate Passed to You!');
+          } else {
+            this.showToast('Calling for Pass...');
+          }
+        }
+
+        executeAIPassToPlayer(passer, receiver) {
+          const leadPos = receiver.mesh.position.clone().addScaledVector(receiver.vel, 0.22);
+          const toRec = leadPos.sub(this.ball.pos);
+          const dist = Math.max(1, toRec.length());
+          const speed = Math.max(18, Math.min(28, dist * 1.12));
+          toRec.normalize();
+
+          this.ball.owner = null;
+          this.ball.lastTouchTeam = passer.team;
+          this.ball.vel.set(toRec.x * speed, 0.85, toRec.z * speed);
+          passer.kickAnimTimer = 0.28;
+          passer.gkHoldTimer = 0;
+        }
+
+        performSlideTackle() {
+          if (!this.userAthlete || this.tackleCooldown > 0 || this.userAthlete.slideTimer > 0 || this.selectedMode === 'practice') return;
+
+          const dir = new THREE.Vector3(
+            Math.sin(this.userAthlete.facingAngle),
+            0,
+            Math.cos(this.userAthlete.facingAngle)
+          ).normalize();
+
+          this.userAthlete.slideTimer = 0.48;
+          this.tackleCooldown = 1.05;
+          this.userAthlete.vel.copy(dir.multiplyScalar(15.5));
+          this.showToast('Slide Tackle!');
+        }
+
+        // -------------------------------------------------------------------
+        // MAIN MATCH SIMULATION LOOP
+        // -------------------------------------------------------------------
+        updateMatchSimulation(dt) {
+          this.shootCooldown = Math.max(0, this.shootCooldown - dt);
+          this.shootGraceTimer = Math.max(0, this.shootGraceTimer - dt);
+          this.passCooldown = Math.max(0, this.passCooldown - dt);
+          this.tackleCooldown = Math.max(0, this.tackleCooldown - dt);
+          this.callPassWindow = Math.max(0, this.callPassWindow - dt);
+
+          if (this.isChargingShot) {
+            this.shotCharge = Math.min(1.25, this.shotCharge + dt * 0.92);
+            this.updateShotChargeHUD();
+          }
+
+          if (this.toastTimer > 0) {
+            this.toastTimer -= dt;
+            if (this.toastTimer <= 0) {
+              document.getElementById('event-toast').classList.add('opacity-0');
+            }
+          }
+
+          if (this.goalResetTimer > 0) {
+            this.goalResetTimer -= dt;
+            if (this.goalResetTimer <= 0) {
+              if (this.selectedMode === 'practice') {
+                this.advanceSoloPracticeSpot(true);
+              } else {
+                const nextKickoff = this.ball.lastTouchTeam === 'blue' ? 'red' : 'blue';
+                this.resetPositionsForKickoff(nextKickoff);
+              }
+            }
+            this.updateCamera(dt);
+            return;
+          }
+
+          if (this.selectedMode !== 'practice') {
+            this.matchTimeRemaining = Math.max(0, this.matchTimeRemaining - dt);
+            this.updateClockUI();
+            if (this.matchTimeRemaining <= 0) {
+              this.endMatchFullTime();
+              return;
+            }
+          }
+
+          this.updateUserAthlete(dt);
+
+          if (this.selectedMode !== 'practice') {
+            this.updateAIAthletes(dt);
+          }
+
+          this.updateBallPhysics(dt);
+
+          this.players.forEach((p) => {
+            if (p.mesh.visible) this.animateAthleteBody(p, dt);
+          });
+
+          this.updateCamera(dt);
+        }
+
+        updateUserAthlete(dt) {
+          const p = this.userAthlete;
+          if (!p) return;
+          if (!this.keys) this.keys = {};
+
+          if (p.stunTimer > 0) {
+            p.stunTimer -= dt;
+            this.recordMovementAFK(false, dt);
+            return;
+          }
+
+          if (p.slideTimer > 0) {
+            p.slideTimer -= dt;
+            p.mesh.position.addScaledVector(p.vel, dt);
+            p.vel.multiplyScalar(0.92);
+            this.clampPlayerToPitch(p);
+
+            if (p.mesh.position.distanceTo(this.ball.pos) < 2.15 && this.shootGraceTimer <= 0) {
+              if (this.ball.owner && this.ball.owner.team === 'red') {
+                this.ball.owner.stunTimer = 0.85;
+              }
+              this.ball.owner = p;
+              this.ball.lastTouchTeam = 'blue';
+              this.ball.lastTouchPlayer = this.currentUser ? this.currentUser.username : 'Blue #10';
+              this.showToast('Clean Tackle!');
+            }
+            this.recordMovementAFK(true, dt);
+            return;
+          }
+
+          let moveForward = 0;
+          let moveRight = 0;
+          if (this.keys['KeyW'] || this.keys['ArrowUp']) moveForward += 1;
+          if (this.keys['KeyS'] || this.keys['ArrowDown']) moveForward -= 1;
+          if (this.keys['KeyD'] || this.keys['ArrowRight']) moveRight += 1;
+          if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveRight -= 1;
+
+          const hasMovementInput = moveForward !== 0 || moveRight !== 0;
+          const isSprinting = Boolean(this.keys['ShiftLeft'] || this.keys['ShiftRight']) && hasMovementInput && p.stamina > 5;
+
+          if (isSprinting) {
+            p.stamina = Math.max(0, p.stamina - dt * 24);
+          } else {
+            p.stamina = Math.min(100, p.stamina + dt * 18);
+          }
+          document.getElementById('stamina-bar').style.width = `${Math.round(p.stamina)}%`;
+
+          if (hasMovementInput) {
+            const camForward = new THREE.Vector3(-Math.sin(this.cameraYaw), 0, -Math.cos(this.cameraYaw)).normalize();
+            const camRight = new THREE.Vector3(Math.cos(this.cameraYaw), 0, -Math.sin(this.cameraYaw)).normalize();
+
+            const moveDir = new THREE.Vector3()
+              .addScaledVector(camForward, moveForward)
+              .addScaledVector(camRight, moveRight)
+              .normalize();
+
+            const speed = isSprinting ? 12.6 : 9.4;
+            p.vel.lerp(moveDir.multiplyScalar(speed), Math.min(1, dt * 12));
+            p.mesh.position.addScaledVector(p.vel, dt);
+            this.clampPlayerToPitch(p);
+
+            const targetYaw = Math.atan2(p.vel.x, p.vel.z);
+            p.facingAngle = this.lerpAngle(p.facingAngle, targetYaw, Math.min(1, dt * 14));
+
+            if (this.cameraAutoAlign && !this.isDraggingCam && moveForward >= 0) {
+              const desiredCamYaw = targetYaw + Math.PI;
+              this.cameraYaw = this.lerpAngle(this.cameraYaw, desiredCamYaw, dt * 1.45);
+            }
+          } else {
+            p.vel.multiplyScalar(Math.max(0, 1 - dt * 11));
+          }
+
+          const actualSpeed = p.vel.length();
+          const isActuallyMoving = hasMovementInput && actualSpeed > 1.2;
+          this.recordMovementAFK(isActuallyMoving, dt);
+        }
+
+        recordMovementAFK(isMoving, dt) {
+          const dot = document.getElementById('movement-dot');
+          const chip = document.getElementById('afk-status-chip');
+          const banner = document.getElementById('afk-warning-banner');
+
+          if (isMoving) {
+            this.idleSeconds = 0;
+            if (this.isAfkPaused) {
+              this.isAfkPaused = false;
+              banner.classList.add('hidden');
+            }
+            dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400';
+            chip.textContent = 'ACTIVE';
+            chip.className = 'rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300';
+
+            if (this.currentUser) {
+              const entry = this.ensurePlayerInLeaderboard(this.currentUser.username);
+              entry.activeSeconds += dt;
+              document.getElementById('hud-active-time').textContent = this.formatDuration(entry.activeSeconds);
+
+              this.playtimeSaveAccumulator += dt;
+              if (this.playtimeSaveAccumulator >= 3.0) {
+                this.playtimeSaveAccumulator = 0;
+                this.saveLeaderboard();
+                this.renderLeaderboard();
+              }
+            }
+          } else {
+            this.idleSeconds += dt;
+            if (this.idleSeconds >= 60) {
+              this.isAfkPaused = true;
+              dot.className = 'h-2.5 w-2.5 rounded-full bg-amber-400';
+              chip.textContent = 'AFK PAUSED';
+              chip.className = 'rounded-full bg-amber-500/25 px-2 py-0.5 text-[10px] font-extrabold text-amber-300';
+              banner.classList.remove('hidden');
+            } else {
+              dot.className = 'h-2.5 w-2.5 rounded-full bg-slate-400';
+              chip.textContent = `IDLE (${Math.floor(this.idleSeconds)}s)`;
+              chip.className = 'rounded-full bg-slate-700/70 px-2 py-0.5 text-[10px] font-bold text-slate-300';
+            }
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // INTELLIGENT SCORING AI & GOALKEEPER DISTRIBUTION
+        // -------------------------------------------------------------------
+        updateAIAthletes(dt) {
+          const modeCfg = MODES_CONFIG[this.selectedMode] || MODES_CONFIG.kickoff;
+          const aggr = modeCfg.aiAggression;
+
+          this.players.forEach((ai) => {
+            if (ai.isUser || !ai.mesh.visible) return;
+
+            if (ai.stunTimer > 0) {
+              ai.stunTimer -= dt;
+              ai.vel.set(0, 0, 0);
+              return;
+            }
+
+            if (ai.role === 'GK') {
+              const goalX = ai.team === 'blue' ? -45.5 : 45.5;
+              const targetZ = Math.max(-3.6, Math.min(3.6, this.ball.pos.z * 0.55));
+              const gkTarget = new THREE.Vector3(goalX, 0, targetZ);
+
+              if (this.ball.owner === ai) {
+                ai.vel.set(0, 0, 0);
+                ai.gkHoldTimer += dt;
+                if (ai.gkHoldTimer >= 0.7) {
+                  const teammates = this.players.filter(t => t.mesh.visible && t.team === ai.team && t !== ai);
+                  let outlet = ai.team === 'blue' && this.userAthlete ? this.userAthlete : teammates[0];
+                  if (outlet) {
+                    this.executeAIPassToPlayer(ai, outlet);
+                    if (ai.team === 'blue') this.showToast('Blue GK Distributed Pass!');
+                  }
+                }
+                return;
+              }
+
+              const distToBall = ai.mesh.position.distanceTo(this.ball.pos);
+              if (distToBall < 7.5 && Math.abs(this.ball.pos.x - goalX) < 8.5) {
+                gkTarget.copy(this.ball.pos);
+                gkTarget.y = 0;
+              }
+
+              this.steerAthleteToward(ai, gkTarget, 7.6 * aggr, dt);
+              ai.facingAngle = Math.atan2(this.ball.pos.x - ai.mesh.position.x, this.ball.pos.z - ai.mesh.position.z);
+              return;
+            }
+
+            if (this.ball.owner === ai) {
+              const enemyGoalX = ai.team === 'blue' ? PITCH.HALF_LENGTH : -PITCH.HALF_LENGTH;
+              const distToEnemyGoal = Math.abs(enemyGoalX - ai.mesh.position.x);
+
+              if (ai.team === 'blue' && this.callPassWindow > 0 && this.userAthlete) {
+                this.callPassWindow = 0;
+                this.executeAIPassToPlayer(ai, this.userAthlete);
+                this.showToast('Teammate Passed to You!');
+                return;
+              }
+
+              if (distToEnemyGoal < 24 && Math.abs(ai.mesh.position.z) < 16) {
+                const enemyGK = this.players.find(p => p.mesh.visible && p.team !== ai.team && p.role === 'GK');
+                const aimZ = enemyGK && enemyGK.mesh.position.z > 0 ? -2.6 : 2.6;
+                const aimPoint = new THREE.Vector3(enemyGoalX, 0.85, aimZ);
+                const shotDir = aimPoint.sub(this.ball.pos).normalize();
+
+                const shotSpeed = (22 + Math.random() * 5) * aggr;
+                this.ball.owner = null;
+                this.ball.lastTouchTeam = ai.team;
+                this.ball.lastTouchPlayer = `${ai.team.toUpperCase()} #${ai.number}`;
+                this.ball.vel.set(shotDir.x * shotSpeed, 1.9 + Math.random() * 1.4, shotDir.z * shotSpeed);
+                ai.kickAnimTimer = 0.3;
+                this.shootGraceTimer = 0.25;
+                if (ai.team === 'red') {
+                  this.showToast('Red AI Takes a Shot!');
+                }
+                return;
+              }
+
+              const driveTarget = new THREE.Vector3(
+                enemyGoalX * 0.82,
+                0,
+                Math.sin(performance.now() * 0.002 + ai.number) * 6.5
+              );
+              this.steerAthleteToward(ai, driveTarget, 8.6 * aggr, dt);
+              return;
+            }
+
+            const distToBall = ai.mesh.position.distanceTo(this.ball.pos);
+            const sameTeamHasBall = this.ball.owner && this.ball.owner.team === ai.team;
+
+            const teamOutfielders = this.players.filter(p => p.mesh.visible && p.team === ai.team && p.role !== 'GK' && !p.isUser);
+            teamOutfielders.sort((a, b) => a.mesh.position.distanceTo(this.ball.pos) - b.mesh.position.distanceTo(this.ball.pos));
+            const isClosestChaser = teamOutfielders[0] === ai;
+
+            if (!sameTeamHasBall && (isClosestChaser || distToBall < 14)) {
+              const intercept = this.ball.pos.clone().addScaledVector(this.ball.vel, 0.16);
+              intercept.y = 0;
+              this.steerAthleteToward(ai, intercept, 8.5 * aggr, dt);
+            } else {
+              const attackDir = ai.team === 'blue' ? 1 : -1;
+              const ballShiftX = this.ball.pos.x * 0.45;
+              const supportX = Math.max(-40, Math.min(40, ai.homePos.x * 0.5 + ballShiftX + attackDir * 8));
+              const supportZ = ai.homePos.z + (this.ball.pos.z - ai.homePos.z) * 0.25;
+              this.steerAthleteToward(ai, new THREE.Vector3(supportX, 0, supportZ), 7.4, dt);
+            }
+          });
+        }
+
+        steerAthleteToward(athlete, target, maxSpeed, dt) {
+          const toTarget = target.clone().sub(athlete.mesh.position);
+          toTarget.y = 0;
+          const dist = toTarget.length();
+          if (dist < 0.35) {
+            athlete.vel.multiplyScalar(0.8);
+            return;
+          }
+          toTarget.normalize();
+          athlete.vel.lerp(toTarget.multiplyScalar(maxSpeed), Math.min(1, dt * 8));
+          athlete.mesh.position.addScaledVector(athlete.vel, dt);
+          this.clampPlayerToPitch(athlete);
+
+          const targetYaw = Math.atan2(athlete.vel.x, athlete.vel.z);
+          athlete.facingAngle = this.lerpAngle(athlete.facingAngle, targetYaw, Math.min(1, dt * 10));
+        }
+
+        clampPlayerToPitch(p) {
+          p.mesh.position.x = Math.max(-PITCH.HALF_LENGTH - 1.5, Math.min(PITCH.HALF_LENGTH + 1.5, p.mesh.position.x));
+          p.mesh.position.z = Math.max(-PITCH.HALF_WIDTH - 1.5, Math.min(PITCH.HALF_WIDTH + 1.5, p.mesh.position.z));
+        }
+
+        // -------------------------------------------------------------------
+        // BALL PHYSICS, MAGNET DRIBBLE, & GOAL SCORING
+        // -------------------------------------------------------------------
+        updateBallPhysics(dt) {
+          if (this.ball.owner) {
+            const owner = this.ball.owner;
+            if (owner.stunTimer > 0 || !owner.mesh.visible) {
+              this.ball.owner = null;
+            } else {
+              const fwd = new THREE.Vector3(Math.sin(owner.facingAngle), 0, Math.cos(owner.facingAngle));
+              const dribbleOffset = 0.72 + Math.sin(owner.walkCycle * 2) * 0.14;
+              this.ball.pos.set(
+                owner.mesh.position.x + fwd.x * dribbleOffset,
+                PITCH.BALL_RADIUS,
+                owner.mesh.position.z + fwd.z * dribbleOffset
+              );
+              this.ball.vel.copy(owner.vel);
+
+              if (this.shootGraceTimer <= 0 && this.selectedMode !== 'practice') {
+                for (const other of this.players) {
+                  if (other.mesh.visible && other.team !== owner.team && other.stunTimer <= 0) {
+                    const d = other.mesh.position.distanceTo(this.ball.pos);
+                    const stealRadius = other.role === 'GK' ? 1.55 : 1.05;
+                    if (d < stealRadius && Math.random() < dt * 4.2) {
+                      this.ball.owner = other;
+                      this.ball.lastTouchTeam = other.team;
+                      if (other.role === 'GK') other.gkHoldTimer = 0;
+                      break;
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          if (!this.ball.owner) {
+            this.ball.vel.y -= 21.5 * dt;
+            this.ball.pos.addScaledVector(this.ball.vel, dt);
+
+            if (this.ball.pos.y <= PITCH.BALL_RADIUS) {
+              this.ball.pos.y = PITCH.BALL_RADIUS;
+              if (this.ball.vel.y < -1.2) {
+                this.ball.vel.y = -this.ball.vel.y * 0.52;
+              } else {
+                this.ball.vel.y = 0;
+              }
+              this.ball.vel.x *= Math.max(0, 1 - dt * 1.45);
+              this.ball.vel.z *= Math.max(0, 1 - dt * 1.45);
+            }
+
+            if (this.shootGraceTimer <= 0 && this.ball.pos.y < 1.65) {
+              let collector = null;
+              let bestDist = Infinity;
+
+              for (const p of this.players) {
+                if (!p.mesh.visible || p.stunTimer > 0) continue;
+                const d = Math.hypot(p.mesh.position.x - this.ball.pos.x, p.mesh.position.z - this.ball.pos.z);
+                const controlRadius = p.isUser ? 1.45 : (p.role === 'GK' ? 1.65 : 1.25);
+                if (d < controlRadius && d < bestDist) {
+                  bestDist = d;
+                  collector = p;
+                }
+              }
+
+              if (collector) {
+                this.ball.owner = collector;
+                this.ball.lastTouchTeam = collector.team;
+                if (collector.isUser) {
+                  this.ball.lastTouchPlayer = this.currentUser ? this.currentUser.username : 'Blue #10';
+                } else {
+                  this.ball.lastTouchPlayer = `${collector.team.toUpperCase()} #${collector.number}`;
+                }
+                if (collector.role === 'GK') collector.gkHoldTimer = 0;
+              }
+            }
+          }
+
+          // Check Goal Scoring
+          if (Math.abs(this.ball.pos.z) < PITCH.GOAL_WIDTH / 2 - 0.15 && this.ball.pos.y < PITCH.GOAL_HEIGHT) {
+            if (this.ball.pos.x >= PITCH.HALF_LENGTH) {
+              this.handleGoalScored('blue');
+              return;
+            }
+            if (this.ball.pos.x <= -PITCH.HALF_LENGTH) {
+              this.handleGoalScored('red');
+              return;
+            }
+          }
+
+          // Pitch Sideline & Endline Bounce Containment
+          if (Math.abs(this.ball.pos.z) > PITCH.HALF_WIDTH) {
+            this.ball.pos.z = Math.sign(this.ball.pos.z) * PITCH.HALF_WIDTH;
+            this.ball.vel.z *= -0.68;
+            this.ball.owner = null;
+          }
+          if (Math.abs(this.ball.pos.x) > PITCH.HALF_LENGTH) {
+            this.ball.pos.x = Math.sign(this.ball.pos.x) * PITCH.HALF_LENGTH;
+            this.ball.vel.x *= -0.62;
+            this.ball.owner = null;
+          }
+
+          if (this.ballMesh) {
+            this.ballMesh.position.copy(this.ball.pos);
+            this.ballMesh.rotation.z -= this.ball.vel.x * dt * 1.6;
+            this.ballMesh.rotation.x += this.ball.vel.z * dt * 1.6;
+          }
+          if (this.ballShadow) {
+            this.ballShadow.position.set(this.ball.pos.x, 0.02, this.ball.pos.z);
+            const scale = Math.max(0.45, 1 - (this.ball.pos.y - PITCH.BALL_RADIUS) * 0.12);
+            this.ballShadow.scale.set(scale, scale, 1);
+          }
+        }
+
+        handleGoalScored(scoringTeam) {
+          this.ball.owner = null;
+          this.ball.vel.set(0, 0, 0);
+          this.goalResetTimer = this.selectedMode === 'practice' ? 1.5 : 2.4;
+
+          if (scoringTeam === 'blue') {
+            this.scoreBlue += 1;
+            const scorerName = this.ball.lastTouchPlayer || (this.currentUser ? this.currentUser.username : 'Blue #10');
+            this.showToast(this.selectedMode === 'practice' ? `TOP BIN / GOAL! Solo #${this.scoreBlue}` : `GOAL! Scored by ${scorerName}!`);
+
+            if (this.currentUser && scorerName === this.currentUser.username) {
+              const entry = this.ensurePlayerInLeaderboard(this.currentUser.username);
+              entry.goals += 1;
+              this.saveLeaderboard();
+              this.renderLeaderboard();
+            }
+          } else {
+            this.scoreRed += 1;
+            this.showToast('RED TEAM SCORES!');
+          }
+
+          this.updateScoreboardUI();
+        }
+
+        endMatchFullTime() {
+          this.stage = 'lobby';
+          this.saveLeaderboard();
+          this.renderLeaderboard();
+
+          document.getElementById('ft-blue-score').textContent = String(this.scoreBlue);
+          document.getElementById('ft-red-score').textContent = String(this.scoreRed);
+
+          let headline = 'Match Drawn!';
+          if (this.scoreBlue > this.scoreRed) headline = 'Blue Team Wins!';
+          else if (this.scoreRed > this.scoreBlue) headline = 'Red Team Wins!';
+          document.getElementById('fulltime-headline').textContent = headline;
+
+          document.getElementById('fulltime-modal').classList.remove('hidden');
+        }
+
+        // -------------------------------------------------------------------
+        // REALISTIC HUMAN LIMB ANIMATION & THIRD-PERSON CAMERA
+        // -------------------------------------------------------------------
+        animateAthleteBody(p, dt) {
+          p.mesh.rotation.y = p.facingAngle;
+
+          if (p.kickAnimTimer > 0) {
+            p.kickAnimTimer -= dt;
+          }
+
+          if (p.slideTimer > 0) {
+            p.bodyPivot.position.y = 0.42;
+            p.bodyPivot.rotation.x = -1.18;
+            p.rightLeg.hipPivot.rotation.x = -1.1;
+            p.leftLeg.hipPivot.rotation.x = 0.45;
+            return;
+          }
+
+          const speed = Math.hypot(p.vel.x, p.vel.z);
+          const normSpeed = Math.min(1.3, speed / 9.5);
+
+          p.walkCycle += dt * (4 + speed * 1.15);
+          const bob = normSpeed > 0.08 ? Math.abs(Math.sin(p.walkCycle)) * 0.055 * normSpeed : 0;
+          p.bodyPivot.position.y = 1.02 + bob;
+          p.bodyPivot.rotation.x = normSpeed * 0.16;
+
+          const swing = Math.sin(p.walkCycle) * 0.72 * normSpeed;
+          p.leftLeg.hipPivot.rotation.x = swing;
+          p.rightLeg.hipPivot.rotation.x = -swing;
+
+          p.leftLeg.kneePivot.rotation.x = Math.max(0, -swing * 0.85);
+          p.rightLeg.kneePivot.rotation.x = Math.max(0, swing * 0.85);
+
+          p.leftArm.shoulderPivot.rotation.x = -swing * 0.65;
+          p.rightArm.shoulderPivot.rotation.x = swing * 0.65;
+
+          if (p.kickAnimTimer > 0) {
+            const kickPhase = Math.sin((1 - p.kickAnimTimer / 0.32) * Math.PI);
+            p.rightLeg.hipPivot.rotation.x = -kickPhase * 1.25;
+            p.rightLeg.kneePivot.rotation.x = (1 - kickPhase) * 0.4;
+          }
+        }
+
+        updateCamera(dt) {
+          if (!this.camera || !this.userAthlete) return;
+
+          const target = this.userAthlete.mesh.position;
+          const dist = 11.2;
+          const height = 4.6 + Math.sin(this.cameraPitch) * 3.8;
+          const horizDist = dist * Math.cos(this.cameraPitch);
+
+          const desiredPos = new THREE.Vector3(
+            target.x + Math.sin(this.cameraYaw) * horizDist,
+            target.y + height,
+            target.z + Math.cos(this.cameraYaw) * horizDist
+          );
+
+          this.camera.position.lerp(desiredPos, Math.min(1, dt * 8.5));
+
+          const lookTarget = new THREE.Vector3(
+            target.x * 0.78 + this.ball.pos.x * 0.22,
+            target.y + 1.45,
+            target.z * 0.78 + this.ball.pos.z * 0.22
+          );
+          this.camera.lookAt(lookTarget);
+        }
+
+        // -------------------------------------------------------------------
+        // HUD HELPERS & MAIN RENDER LOOP
+        // -------------------------------------------------------------------
+        updateScoreboardUI() {
+          document.getElementById('score-blue').textContent = String(this.scoreBlue);
+          document.getElementById('score-red').textContent = String(this.scoreRed);
+        }
+
+        updateClockUI() {
+          const clockEl = document.getElementById('match-clock');
+          if (this.selectedMode === 'practice') {
+            clockEl.textContent = 'SOLO';
+            return;
+          }
+          clockEl.textContent = this.formatDuration(this.matchTimeRemaining);
+        }
+
+        showToast(text) {
+          const toast = document.getElementById('event-toast');
+          const txt = document.getElementById('event-toast-text');
+          if (!toast || !txt) return;
+          txt.textContent = text;
+          toast.classList.remove('opacity-0');
+          this.toastTimer = 2.1;
+        }
+
+        escapeHTML(str) {
+          return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        }
+
+        lerpAngle(a, b, t) {
+          let diff = b - a;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          return a + diff * t;
+        }
+
+        onWindowResize() {
+          if (!this.camera || !this.renderer) return;
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        animate() {
+          requestAnimationFrame(() => this.animate());
+          const dt = Math.min(0.05, this.clock.getDelta());
+
+          if (this.stage === 'intro') {
+            this.updateIntroClip(dt);
+          } else if (this.stage === 'lobby' || this.stage === 'login') {
+            this.updateLobbyBackdrop(dt);
+          } else if (this.stage === 'match') {
+            this.updateMatchSimulation(dt);
+          }
+
+          if (this.renderer && this.scene && this.camera) {
+            this.renderer.render(this.scene, this.camera);
+          }
+        }
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        window.aeroPitch = new AeroPitchApp();
+      });
+    })();
+  </script>
+</body>
+</html>
